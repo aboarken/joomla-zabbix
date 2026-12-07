@@ -19,7 +19,7 @@ Zabbix user may see. It never changes anything in Zabbix.
 | Discovery | `src/Discovery/` | `EndpointProbe` (Find Endpoints), `ApiRules` (the token role's API access). |
 | Back end | `src/Controller`, `src/Model`, `src/View`, `tmpl/` | Integration Settings, User Mappings, Find Endpoints. The dispatcher requires `core.admin`; every task checks the CSRF token and `core.admin` again. |
 | Site | `site/src/`, `site/tmpl/` | `DisplayController` (pages), `DataController` (JSON for widgets and charts), models for Dashboard, Hosts, Host, Unmatched. |
-| Browser | `media/js/` | `portal.js` (helpers), `charts.js` (SVG charts), `dashboard.js`, `host.js`, `admin.js`. No libraries, no inline scripts or styles (works with a strict CSP). |
+| Browser | `media/js/` | `portal.js` (helpers, light or dark as the page around it), `charts.js` (SVG charts), `dashboard.js`, `host.js`, `admin.js`. No libraries, no inline scripts or styles (works with a strict CSP). |
 
 ## Request flows
 

@@ -194,6 +194,95 @@
     return controller.signal;
   };
 
+  /*
+   * Light or dark, as the page around the portal (portal.css, "dark mode"):
+   * 1. data-bs-theme / data-color-scheme "dark" or "light" on the nearest parent that has it;
+   * 2. else the colour the template paints behind the portal;
+   * 3. else (nothing painted) the browser's canvas: dark only if the page asks for a dark colour
+   *    scheme and the system is dark.
+   * Kept up to date when the template switches (attribute or class changes, system setting).
+   */
+  const rgb = (colour) => {
+    const m = /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)/.exec(colour || '');
+
+    if (!m) {
+      return null;
+    }
+
+    const alpha = m[4] === undefined ? 1 : Number(m[4]) / (m[5] ? 100 : 1);
+
+    return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), alpha };
+  };
+
+  // WCAG relative luminance.
+  const luminance = ({ r, g, b }) => [r, g, b]
+    .map((v) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; })
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+
+  const systemDark = () => Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+  const pageTheme = (root) => {
+    for (let node = root.parentElement; node; node = node.parentElement) {
+      const mode = node.getAttribute('data-bs-theme') || node.getAttribute('data-color-scheme');
+
+      if (mode === 'dark' || mode === 'light') {
+        return mode;
+      }
+    }
+
+    for (let node = root.parentElement; node; node = node.parentElement) {
+      const colour = rgb(getComputedStyle(node).backgroundColor);
+
+      if (colour && colour.alpha >= 0.5) {
+        // Dark when white text would read better on it than black text.
+        return luminance(colour) < 0.179 ? 'dark' : 'light';
+      }
+    }
+
+    const scheme = getComputedStyle(document.documentElement).colorScheme || '';
+
+    return scheme.includes('dark') && (!scheme.includes('light') || systemDark()) ? 'dark' : 'light';
+  };
+
+  const applyTheme = () => {
+    document.querySelectorAll('[data-zbx-root]').forEach((root) => {
+      const theme = pageTheme(root);
+
+      if (root.getAttribute('data-zbx-theme') !== theme) {
+        root.setAttribute('data-zbx-theme', theme);
+      }
+    });
+  };
+
+  let themeQueued = false;
+  const queueTheme = () => {
+    if (themeQueued) {
+      return;
+    }
+
+    themeQueued = true;
+    requestAnimationFrame(() => {
+      themeQueued = false;
+      applyTheme();
+    });
+    // Again once a colour transition of the template has ended.
+    setTimeout(applyTheme, 500);
+  };
+
+  applyTheme();
+
+  if (typeof MutationObserver !== 'undefined') {
+    // Parents of the portal only: its own widgets change classes all the time.
+    const observer = new MutationObserver((records) => {
+      if (records.some((r) => !(r.target.closest && r.target.closest('[data-zbx-root]')))) {
+        queueTheme();
+      }
+    });
+    observer.observe(document.documentElement, { attributes: true, subtree: true, attributeFilter: ['data-bs-theme', 'data-color-scheme', 'class', 'style'] });
+  }
+
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', queueTheme);
+
   window.ZabbixPortal = { t, el, format, parts, makeFormatter, duration, number, severityName, severityColour, timeoutSignal };
 
   // Filters that apply as soon as an option is chosen.

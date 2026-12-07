@@ -34,7 +34,8 @@ final class HtmlView extends BaseHtmlView
         $document->setTitle(Text::_('COM_ZABBIX_UNMATCHED_TITLE'));
         $document->setMetaData('robots', 'noindex, nofollow');
         $document->getWebAssetManager()->getRegistry()->addExtensionRegistryFile('com_zabbix');
-        $document->getWebAssetManager()->useStyle('com_zabbix.portal');
+        // portal.js: light or dark as the page around it (portal.css, dark mode).
+        $document->getWebAssetManager()->useStyle('com_zabbix.portal')->useScript('com_zabbix.portal');
 
         parent::display($tpl);
     }

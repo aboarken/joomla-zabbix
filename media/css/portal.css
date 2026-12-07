@@ -1,8 +1,12 @@
 /*
  * com_zabbix portal: the portal's own design on top of the site template (cards, panels, tables,
  * pills), so the pages look the same on any template. Statuses always combine colour with text.
- * Colours are Zabbix 7.4's own (blue theme): the severity colours set in Zabbix (sent by the
- * page; these are Zabbix's defaults) with Zabbix's dark text, availability, gauge and clock colours.
+ * Colours are Zabbix's own: the severity colours set in Zabbix (sent by the page; these are
+ * Zabbix's defaults) with Zabbix's dark text, availability, gauge and clock colours.
+ *
+ * Light and dark: every colour of the portal's own surfaces is a token below; the dark values are
+ * at the end of this file (Zabbix's dark theme). Data colours (severities, availability,
+ * thresholds, colours set in a widget) are the same in both.
  */
 [data-zbx-root] {
   --zbx-primary: #17426f;
@@ -26,18 +30,56 @@
   --zbx-sev-ink-3: #733100;
   --zbx-sev-ink-4: #52190b;
   --zbx-sev-ink-5: #4b0c0c;
+  /* Surfaces and text */
+  --zbx-accent: var(--zbx-primary);
+  --zbx-text-strong: #111827;
+  --zbx-ghost-text: #374151;
+  --zbx-control-border: #d1d5db;
+  --zbx-hover: #f3f4f6;
+  --zbx-row-hover: #f8fafc;
+  --zbx-soft: #f3f4f6;
+  --zbx-plain-ink: #1f2c33;
+  --zbx-error: #b91c1c;
+  --zbx-success: #15803d;
+  --zbx-good: #2f9e44;
+  --zbx-bad: #e03131;
+  --zbx-tag-text: #fff;
+  --zbx-tag-bg: #768d99;
+  --zbx-cursor: #9ca3af;
+  --zbx-dialog-shadow: 0 20px 50px rgba(16, 24, 40, .25);
+  --zbx-backdrop: rgba(15, 23, 42, .45);
+  /* Tones (cards, pills) */
+  --zbx-blue: #17426f; --zbx-blue-soft: #e8eef6;
+  --zbx-green: #15803d; --zbx-green-soft: #f0fdf4;
+  --zbx-red: #dc2626; --zbx-red-soft: #fef2f2;
+  --zbx-amber: #b45309; --zbx-amber-soft: #fffbeb;
+  --zbx-purple: #7c3aed; --zbx-purple-soft: #f5f3ff;
+  --zbx-grey: #4b5563; --zbx-grey-soft: #f3f4f6;
+  /* Alerts */
+  --zbx-info-text: #1e3a5f; --zbx-info-bg: #eff6ff; --zbx-info-border: #bfdbfe;
+  --zbx-warning-text: #78350f; --zbx-warning-bg: #fffbeb; --zbx-warning-border: #fde68a;
+  --zbx-error-text: #7f1d1d; --zbx-error-bg: #fef2f2; --zbx-error-border: #fecaca;
+  /* Zabbix's widget colours: gauge, Top hosts bars, analog clock */
+  --zbx-gauge-empty: #ebebeb;
+  --zbx-gauge-arc: #0275b8;
+  --zbx-gauge-needle: #1f2c33;
+  --zbx-bar-border: #acbbc2;
+  --zbx-clock-face: #ebebeb;
+  --zbx-clock-tick: #acbbc2;
+  --zbx-clock-hand: #1f2c33;
+  --zbx-clock-second: #0275b8;
   overflow-wrap: anywhere;
 }
 
 [data-zbx-root] .visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Tones */
-.zbx-tone-blue { --zbx-tone: #17426f; --zbx-tone-soft: #e8eef6; }
-.zbx-tone-green { --zbx-tone: #15803d; --zbx-tone-soft: #f0fdf4; }
-.zbx-tone-red { --zbx-tone: #dc2626; --zbx-tone-soft: #fef2f2; }
-.zbx-tone-amber { --zbx-tone: #b45309; --zbx-tone-soft: #fffbeb; }
-.zbx-tone-purple { --zbx-tone: #7c3aed; --zbx-tone-soft: #f5f3ff; }
-.zbx-tone-muted { --zbx-tone: #4b5563; --zbx-tone-soft: #f3f4f6; }
+.zbx-tone-blue { --zbx-tone: var(--zbx-blue); --zbx-tone-soft: var(--zbx-blue-soft); }
+.zbx-tone-green { --zbx-tone: var(--zbx-green); --zbx-tone-soft: var(--zbx-green-soft); }
+.zbx-tone-red { --zbx-tone: var(--zbx-red); --zbx-tone-soft: var(--zbx-red-soft); }
+.zbx-tone-amber { --zbx-tone: var(--zbx-amber); --zbx-tone-soft: var(--zbx-amber-soft); }
+.zbx-tone-purple { --zbx-tone: var(--zbx-purple); --zbx-tone-soft: var(--zbx-purple-soft); }
+.zbx-tone-muted { --zbx-tone: var(--zbx-grey); --zbx-tone-soft: var(--zbx-grey-soft); }
 
 /* Heading row */
 .zbx-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1rem; margin: 0 0 1.25rem; }
@@ -52,21 +94,21 @@
 .zbx-btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.5rem; padding: .5rem 1rem; font-size: .9375rem; font-weight: 600; line-height: 1.4; color: #fff; text-decoration: none; white-space: nowrap; cursor: pointer; background: var(--zbx-primary); border: 1px solid var(--zbx-primary); border-radius: .5rem; }
 .zbx-btn:hover, .zbx-btn:focus-visible { color: #fff; text-decoration: none; background: var(--zbx-primary-hover); }
 .zbx-btn:focus-visible, .zbx-select:focus-visible, .zbx-input:focus-visible, .zbx-tab:focus-visible, .zbx-card:focus-visible { outline: 0; box-shadow: var(--zbx-focus); }
-.zbx-btn--ghost { color: #374151; background: var(--zbx-card-bg); border-color: #d1d5db; }
-.zbx-btn--ghost:hover, .zbx-btn--ghost:focus-visible { color: #111827; background: #f3f4f6; }
+.zbx-btn--ghost { color: var(--zbx-ghost-text); background: var(--zbx-card-bg); border-color: var(--zbx-control-border); }
+.zbx-btn--ghost:hover, .zbx-btn--ghost:focus-visible { color: var(--zbx-text-strong); background: var(--zbx-hover); }
 .zbx-btn--sm { min-height: 2rem; padding: .25rem .625rem; font-size: .8125rem; }
-.zbx-select, .zbx-input { min-height: 2.5rem; padding: .375rem .75rem; font-size: .9375rem; color: inherit; background: var(--zbx-card-bg); border: 1px solid #d1d5db; border-radius: .5rem; max-width: 100%; }
+.zbx-select, .zbx-input { min-height: 2.5rem; padding: .375rem .75rem; font-size: .9375rem; color: inherit; background: var(--zbx-card-bg); border: 1px solid var(--zbx-control-border); border-radius: .5rem; max-width: 100%; }
 
 /* Alerts */
 .zbx-alert { padding: .875rem 1rem; margin: 0 0 1rem; border: 1px solid; border-radius: .5rem; }
-.zbx-alert--info { color: #1e3a5f; background: #eff6ff; border-color: #bfdbfe; }
-.zbx-alert--warning { color: #78350f; background: #fffbeb; border-color: #fde68a; }
-.zbx-alert--error { color: #7f1d1d; background: #fef2f2; border-color: #fecaca; }
+.zbx-alert--info { color: var(--zbx-info-text); background: var(--zbx-info-bg); border-color: var(--zbx-info-border); }
+.zbx-alert--warning { color: var(--zbx-warning-text); background: var(--zbx-warning-bg); border-color: var(--zbx-warning-border); }
+.zbx-alert--error { color: var(--zbx-error-text); background: var(--zbx-error-bg); border-color: var(--zbx-error-border); }
 
 /* Summary cards */
 .zbx-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: .75rem; margin: 0 0 1.25rem; }
 .zbx-card { display: flex; flex-direction: column; gap: .25rem; padding: 1rem 1.125rem; color: inherit; text-decoration: none; background: var(--zbx-card-bg); border: 1px solid var(--zbx-border); border-inline-start: 4px solid var(--zbx-tone, var(--zbx-primary)); border-radius: .75rem; box-shadow: var(--zbx-shadow); }
-a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fafc); }
+a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, var(--zbx-row-hover)); }
 .zbx-card__value { font-size: 1.75rem; font-weight: 700; line-height: 1.1; color: var(--zbx-tone, inherit); }
 .zbx-card__label { font-size: .875rem; color: var(--zbx-muted); }
 .zbx-card--sev { border-inline-start-color: var(--zbx-sev); }
@@ -91,7 +133,7 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 .zbx-table--compact td:last-child, .zbx-table--compact th:last-child { min-width: 0; }
 .zbx-table th, .zbx-table td { padding: .5rem .625rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--zbx-line); }
 .zbx-table thead th { font-size: .75rem; font-weight: 600; color: var(--zbx-muted); text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
-.zbx-table tbody tr:hover { background: #f8fafc; }
+.zbx-table tbody tr:hover { background: var(--zbx-row-hover); }
 .zbx-table--compact { font-size: .8125rem; }
 .zbx-table--compact th, .zbx-table--compact td { padding: .3125rem .5rem; }
 .zbx-dl { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: .375rem 1rem; margin: 0; }
@@ -104,14 +146,14 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 .zbx-center { text-align: center; }
 .zbx-nowrap { white-space: nowrap; }
 .zbx-prewrap { white-space: pre-wrap; }
-.zbx-error-text { color: #b91c1c; }
+.zbx-error-text { color: var(--zbx-error); }
 .zbx-empty, .zbx-loading { margin: .5rem 0; color: var(--zbx-muted); }
-.zbx-ok { color: #15803d; }
-.zbx-tag { display: inline-block; padding: 0 .375rem; margin: 0 .25rem .25rem 0; font-size: .8125rem; background: #f3f4f6; border: 1px solid var(--zbx-border); border-radius: .25rem; }
+.zbx-ok { color: var(--zbx-success); }
+.zbx-tag { display: inline-block; padding: 0 .375rem; margin: 0 .25rem .25rem 0; font-size: .8125rem; background: var(--zbx-soft); border: 1px solid var(--zbx-border); border-radius: .25rem; }
 .zbx-pagination { margin: 1rem 0; }
 
 /* Pills, severities, availability */
-.zbx-pill { display: inline-flex; align-items: center; gap: .25rem; padding: .0625rem .5rem; margin: 0 .25rem .25rem 0; font-size: .75rem; font-weight: 600; color: var(--zbx-tone, #374151); white-space: nowrap; background: var(--zbx-tone-soft, #f3f4f6); border-radius: 1rem; }
+.zbx-pill { display: inline-flex; align-items: center; gap: .25rem; padding: .0625rem .5rem; margin: 0 .25rem .25rem 0; font-size: .75rem; font-weight: 600; color: var(--zbx-tone, var(--zbx-ghost-text)); white-space: nowrap; background: var(--zbx-tone-soft, var(--zbx-soft)); border-radius: 1rem; }
 .zbx-avail-available { --zbx-tone: #34af67; }
 .zbx-avail-unavailable { --zbx-tone: #d64e4e; }
 .zbx-avail-mixed { --zbx-tone: #f1a50b; }
@@ -127,7 +169,7 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 /* Dashboard */
 .zbx-tabs { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 .75rem; border-bottom: 1px solid var(--zbx-border); }
 .zbx-tab { padding: .5rem .875rem; font: inherit; font-weight: 600; color: var(--zbx-muted); cursor: pointer; background: none; border: 0; border-bottom: 3px solid transparent; }
-.zbx-tab[aria-selected="true"] { color: var(--zbx-primary); border-bottom-color: var(--zbx-primary); }
+.zbx-tab[aria-selected="true"] { color: var(--zbx-accent); border-bottom-color: var(--zbx-accent); }
 .zbx-grid { display: grid; grid-template-columns: repeat(72, minmax(0, 1fr)); grid-auto-rows: var(--zbx-row); gap: 8px; }
 .zbx-grid[hidden] { display: none; }
 .zbx-widget { display: flex; flex-direction: column; min-width: 0; min-height: 0; grid-column: calc(var(--x) + 1) / span var(--w); grid-row: calc(var(--y) + 1) / span var(--h); overflow: hidden; background: var(--zbx-card-bg); border: 1px solid var(--zbx-border); border-radius: .5rem; box-shadow: var(--zbx-shadow); }
@@ -138,7 +180,7 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 .zbx-placeholder { color: var(--zbx-muted); text-align: center; }
 .zbx-sevboxes { display: flex; flex-wrap: wrap; gap: .375rem; margin: 0 0 .5rem; }
 .zbx-sevbox { display: flex; flex: 1 1 5rem; flex-direction: column; align-items: center; justify-content: center; padding: .5rem; font-weight: 600; color: #1f2937; border-radius: .375rem; }
-.zbx-sevbox.is-zero { color: var(--zbx-muted); background: #f3f4f6; }
+.zbx-sevbox.is-zero { color: var(--zbx-muted); background: var(--zbx-soft); }
 .zbx-sevbox__n { font-size: 1.5rem; line-height: 1.1; }
 .zbx-sevbox__l { font-size: .75rem; text-align: center; }
 .zbx-avail-box-available { background: #34af67; } .zbx-avail-box-unavailable { background: #d64e4e; }
@@ -157,10 +199,15 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 .zbx-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .zbx-svg--pie { flex: 0 0 auto; width: min(45%, 200px); max-height: 100%; }
 .zbx-svg--gauge { max-width: 260px; margin: 0 auto; }
-.zbx-grid-line { stroke: var(--zbx-line); stroke-width: 1; }
+.zbx-grid-line { stroke: var(--zbx-grid-line, var(--zbx-line)); stroke-width: 1; }
 .zbx-axis { font-size: 11px; fill: var(--zbx-muted); }
-.zbx-cursor { stroke: #9ca3af; stroke-dasharray: 3 3; }
-.zbx-gauge-track { stroke: #ebebeb; }
+.zbx-cursor { stroke: var(--zbx-cursor); stroke-dasharray: 3 3; }
+.zbx-gauge-track { stroke: var(--zbx-gauge-empty); }
+.zbx-gauge-arc { stroke: var(--zbx-gauge-arc); }
+.zbx-gauge-needle { stroke: var(--zbx-gauge-needle); fill: var(--zbx-gauge-needle); }
+/* Pie and doughnut: the gaps between slices and the hole in the card's colour. */
+.zbx-pie-slice { stroke: var(--zbx-card-bg); }
+.zbx-pie-hole { fill: var(--zbx-card-bg); }
 .zbx-gauge-value { font-size: 22px; font-weight: 700; fill: currentColor; }
 .zbx-tip { position: absolute; top: .25rem; z-index: 2; padding: .375rem .5rem; font-size: .75rem; pointer-events: none; background: var(--zbx-card-bg); border: 1px solid var(--zbx-border); border-radius: .375rem; box-shadow: var(--zbx-shadow); }
 .zbx-tip__time { font-weight: 600; }
@@ -208,6 +255,7 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 .zbx-boxes { display: flex; min-height: 100%; }
 .zbx-boxes--vertical { flex-direction: column; }
 .zbx-box { display: flex; flex: 1 1 0; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: .5rem .25rem; text-align: center; background: var(--zbx-card-bg); }
+.zbx-box--plain { color: var(--zbx-plain-ink); }
 .zbx-box__n { font-size: 1.375rem; line-height: 1.2; }
 .zbx-box__l { font-size: .75rem; }
 .zbx-widget--problemsbysv .zbx-widget__body, .zbx-widget--hostavail .zbx-widget__body { padding: 0; }
@@ -216,7 +264,7 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 /* Bars and indicators (Top hosts), as Zabbix draws them (z-bar-gauge): 20px high in a grey
    border, so the whole scale is visible; unlit indicator segments at 25%; threshold colours as set. */
 .zbx-bar-cell { width: 8rem; min-width: 64px; }
-.zbx-bar { display: flex; gap: 1px; width: 100%; min-width: 64px; height: 20px; padding: 1px; background: var(--zbx-card-bg); border: 1px solid #acbbc2; border-radius: 3px; }
+.zbx-bar { display: flex; gap: 1px; width: 100%; min-width: 64px; height: 20px; padding: 1px; background: var(--zbx-card-bg); border: 1px solid var(--zbx-bar-border); border-radius: 3px; }
 .zbx-bar__fill { display: block; min-width: 2px; height: 100%; border-radius: 2px; }
 .zbx-bar__fill.is-zero { min-width: 0; }
 .zbx-bar--indicators > span { flex: 1 1 0; opacity: .25; border-radius: 2px; }
@@ -224,7 +272,7 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 
 /* Problems: the problem cell in its severity's colour; tags */
 .zbx-problem-cell { font-weight: 500; }
-.zbx-tag { display: inline-block; max-width: 12rem; padding: 0 .375rem; margin: 0 .25rem .125rem 0; overflow: hidden; font-size: .75rem; color: #fff; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; background: #768d99; border-radius: .25rem; }
+.zbx-tag { display: inline-block; max-width: 12rem; padding: 0 .375rem; margin: 0 .25rem .125rem 0; overflow: hidden; font-size: .75rem; color: var(--zbx-tag-text); text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; background: var(--zbx-tag-bg); border-radius: .25rem; }
 
 /* Item value: parts placed left/centre/right and top/middle/bottom, sparkline at the bottom */
 .zbx-value { position: relative; display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding: .5rem .75rem; overflow: hidden; }
@@ -249,16 +297,16 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 .zbx-clock__date, .zbx-clock__tzone { font-size: clamp(.875rem, 1.6vw, 1.125rem); }
 .zbx-clock__time { font-size: clamp(1.5rem, 4vw, 3rem); font-weight: 400; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .zbx-analog { width: auto; height: 100%; max-height: 100%; }
-.zbx-analog__face { fill: #ebebeb; }
-.zbx-analog__tick { stroke: #acbbc2; stroke-width: 1.5; }
-.zbx-analog__hour, .zbx-analog__minute { stroke: #1f2c33; stroke-width: 3; stroke-linecap: round; }
+.zbx-analog__face { fill: var(--zbx-clock-face); }
+.zbx-analog__tick { stroke: var(--zbx-clock-tick); stroke-width: 1.5; }
+.zbx-analog__hour, .zbx-analog__minute { stroke: var(--zbx-clock-hand); stroke-width: 3; stroke-linecap: round; }
 .zbx-analog__minute { stroke-width: 2; }
-.zbx-analog__second { stroke: #0275b8; stroke-width: 1; }
-.zbx-analog__pin { fill: #1f2c33; }
+.zbx-analog__second { stroke: var(--zbx-clock-second); stroke-width: 1; }
+.zbx-analog__pin { fill: var(--zbx-clock-hand); }
 
 /* System information */
-.zbx-good { color: #2f9e44; }
-.zbx-bad { color: #e03131; }
+.zbx-good { color: var(--zbx-good); }
+.zbx-bad { color: var(--zbx-bad); }
 
 /* ------------------------------------------------------------------------------------------ */
 /* 1.3.1: page title, toolbar, scrolling                                                      */
@@ -299,13 +347,13 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 /* Count boxes that open a list (Problems by severity, Host availability) */
 .zbx-box--button { font: inherit; cursor: pointer; border: 0; transition: filter .15s ease; }
 .zbx-box--button:hover { filter: brightness(.94); }
-.zbx-box--button:focus-visible { outline: 3px solid var(--zbx-primary); outline-offset: -3px; }
+.zbx-box--button:focus-visible { outline: 3px solid var(--zbx-accent); outline-offset: -3px; }
 .zbx-box--button .zbx-box__n { text-decoration: underline; text-underline-offset: 3px; }
 .zbx-count-link { padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; background: none; border: 0; }
 
 /* The list behind a count */
-.zbx-dialog { width: min(56rem, calc(100vw - 2rem)); max-height: min(80vh, 48rem); padding: 0; color: inherit; background: var(--zbx-card-bg); border: 1px solid var(--zbx-border); border-radius: .75rem; box-shadow: 0 20px 50px rgba(16, 24, 40, .25); }
-.zbx-dialog::backdrop { background: rgba(15, 23, 42, .45); }
+.zbx-dialog { width: min(56rem, calc(100vw - 2rem)); max-height: min(80vh, 48rem); padding: 0; color: inherit; background: var(--zbx-card-bg); border: 1px solid var(--zbx-border); border-radius: .75rem; box-shadow: var(--zbx-dialog-shadow); }
+.zbx-dialog::backdrop { background: var(--zbx-backdrop); }
 .zbx-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem 1rem; border-bottom: 1px solid var(--zbx-line); }
 .zbx-dialog__title { margin: 0; font-size: 1.0625rem; font-weight: 600; }
 .zbx-dialog__body { max-height: calc(min(80vh, 48rem) - 4rem); padding: 0 1rem .75rem; overflow: auto; }
@@ -350,3 +398,71 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, #f8fa
 @media (max-width: 767px) {
   .com-zabbix .zbx-toolbar .zbx-select-wrap { flex: 1 1 10rem; max-width: none; }
 }
+
+/* ------------------------------------------------------------------------------------------ */
+/* 1.5.0: dark mode                                                                           */
+/* ------------------------------------------------------------------------------------------ */
+
+/* The portal follows the page around it:
+   1. data-bs-theme or data-color-scheme ("dark" / "light") on <html>, <body> or any parent
+      (Bootstrap 5.3, Joomla's own templates): applied by this file at once;
+   2. otherwise the colour the template paints behind the portal: portal.js measures it and sets
+      data-zbx-theme on the portal (for templates with their own dark style).
+   The visitor's system setting alone does not make it dark: on a light template that would put
+   dark cards on a white page. A template that follows the system setting is followed through 1 or 2.
+   Values: Zabbix's dark theme (widget #2b2b2b, text #f2f2f2, lines #383838 / #4f4f4f, gauge,
+   clock and bar colours), lightened where text needs 4.5:1 (WCAG 2.1 AA). */
+[data-zbx-root][data-zbx-theme="dark"],
+:is([data-bs-theme="dark"], [data-color-scheme="dark"]) [data-zbx-root]:not([data-zbx-theme="light"]) {
+  color-scheme: dark;
+  color: var(--zbx-text);
+  --zbx-text: #f2f2f2;
+  --zbx-text-strong: #fff;
+  --zbx-primary: #2a6fb0;
+  --zbx-primary-hover: #245f97;
+  --zbx-accent: #6cb4e4;
+  --zbx-link: #6cb4e4;
+  --zbx-card-bg: #2b2b2b;
+  --zbx-border: #454545;
+  --zbx-line: #383838;
+  --zbx-grid-line: #4f4f4f;
+  --zbx-muted: #a3a3a3;
+  --zbx-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 1px 3px rgba(0, 0, 0, .25);
+  --zbx-focus: 0 0 0 3px rgba(108, 180, 228, .65);
+  --zbx-ghost-text: #f2f2f2;
+  --zbx-control-border: #7a7a7a;
+  --zbx-hover: #383838;
+  --zbx-row-hover: #333;
+  --zbx-soft: #383838;
+  --zbx-plain-ink: #f2f2f2;
+  --zbx-error: #ff6b6b;
+  --zbx-success: #59db8f;
+  --zbx-good: #59db8f;
+  --zbx-bad: #ff6b6b;
+  --zbx-tag-text: #f2f2f2;
+  --zbx-tag-bg: #4f4f4f;
+  --zbx-cursor: #8f8f8f;
+  --zbx-dialog-shadow: 0 20px 50px rgba(0, 0, 0, .6);
+  --zbx-backdrop: rgba(0, 0, 0, .6);
+  --zbx-blue: #6cb4e4; --zbx-blue-soft: rgba(108, 180, 228, .16);
+  --zbx-green: #59db8f; --zbx-green-soft: rgba(89, 219, 143, .14);
+  --zbx-red: #ff6b6b; --zbx-red-soft: rgba(255, 107, 107, .14);
+  --zbx-amber: #f5b94a; --zbx-amber-soft: rgba(245, 185, 74, .14);
+  --zbx-purple: #b69cff; --zbx-purple-soft: rgba(182, 156, 255, .16);
+  --zbx-grey: #c4c4c4; --zbx-grey-soft: #383838;
+  --zbx-info-text: #cfe3ff; --zbx-info-bg: #1d2c3d; --zbx-info-border: #33506f;
+  --zbx-warning-text: #fde68a; --zbx-warning-bg: #3a2f12; --zbx-warning-border: #6b5418;
+  --zbx-error-text: #fecaca; --zbx-error-bg: #3d1c1c; --zbx-error-border: #7a3030;
+  --zbx-gauge-empty: #383838;
+  --zbx-gauge-arc: #69808d;
+  --zbx-gauge-needle: #f2f2f2;
+  --zbx-bar-border: #4f4f4f;
+  --zbx-clock-face: #383838;
+  --zbx-clock-tick: #4f4f4f;
+  --zbx-clock-hand: #f2f2f2;
+  --zbx-clock-second: #69808d;
+}
+
+/* Links on the portal's dark cards, whatever colour the template gives links. */
+[data-zbx-root][data-zbx-theme="dark"] a:not(.zbx-btn):not(.zbx-card),
+:is([data-bs-theme="dark"], [data-color-scheme="dark"]) [data-zbx-root]:not([data-zbx-theme="light"]) a:not(.zbx-btn):not(.zbx-card) { color: var(--zbx-link); }

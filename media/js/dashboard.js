@@ -135,7 +135,7 @@
     const boxes = (items, vertical) => el('div', { class: `zbx-boxes${vertical ? ' zbx-boxes--vertical' : ''}` }, items.map((b) => {
       const clickable = Boolean(b.open) && Number(b.count) > 0;
       const node = el(clickable ? 'button' : 'div', {
-        class: `zbx-box${clickable ? ' zbx-box--button' : ''}`, type: clickable ? 'button' : null, style: { background: b.color, color: b.ink || ink(b.color) },
+        class: `zbx-box${clickable ? ' zbx-box--button' : ''}${b.color ? '' : ' zbx-box--plain'}`, type: clickable ? 'button' : null, style: { background: b.color, color: b.ink || ink(b.color) },
         title: clickable ? `${b.label}: ${t('COM_ZABBIX_JS_SHOW_LIST', 'show the list')}` : null,
       }, [el('span', { class: 'zbx-box__n', text: b.count }), el('span', { class: 'zbx-box__l', text: b.label })]);
 
@@ -233,7 +233,8 @@
               ink: AVAIL_INK,
               open: LISTED.includes(s) ? open(key, s, counts[s] || 0) : null,
             })),
-            { count: counts.total || 0, label: t('COM_ZABBIX_JS_TOTAL', 'Total'), color: '', ink: AVAIL_INK },
+            // Total: on the widget's own background, in the theme's text colour (.zbx-box--plain).
+            { count: counts.total || 0, label: t('COM_ZABBIX_JS_TOTAL', 'Total'), color: '' },
           ], d.vertical));
           return;
         }

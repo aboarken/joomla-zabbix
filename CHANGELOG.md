@@ -3,6 +3,21 @@
 All notable changes to `com_zabbix` are documented in this file.
 Versions follow the component manifest (`zabbix.xml`) and use [Semantic Versioning](https://semver.org/).
 
+## [1.5.0] - 2026-12-07
+
+### Added
+- **Dark mode for the portal pages** (Dashboard, Hosts, host page, the not-linked page). The
+  portal follows the template: `data-bs-theme` / `data-color-scheme` on the page, or else the
+  colour the template paints behind it, and changes with it when the template switches. Dark
+  colours are those of Zabbix's dark theme (widget backgrounds, lines, gauge, clock and bar
+  colours), lightened where text needs WCAG AA contrast. See *Dark mode* in the README.
+- Light mode is unchanged (the same pixels on every page).
+
+### Fixed
+- **Gauge**: a *background colour* (arc empty colour) set in the widget was ignored; the default
+  grey was always drawn.
+- **Host availability boxes**: the *Total* box could not be read on a dark template.
+
 ## [1.4.1] - 2026-11-24
 
 Second audit: a review of the 1.4.0 changes, the install and update lifecycle, and the database layer. See `docs/AUDIT.md`.
