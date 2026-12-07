@@ -10,9 +10,12 @@
   const P = window.ZabbixPortal;
   const NS = 'http://www.w3.org/2000/svg';
 
-  const svg = (tag, attrs = {}, text = null) => {
+  const svg = (tag, attrs = {}, text = null, style = {}) => {
     const node = document.createElementNS(NS, tag);
     Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, v));
+    // Colours set in a widget, as properties: they win over the theme's defaults in portal.css
+    // (a stroke attribute would not), and a strict Content Security Policy allows them.
+    Object.entries(style).forEach(([k, v]) => { if (v) { node.style.setProperty(k, v); } });
 
     if (text !== null) {
       node.textContent = text;
@@ -175,7 +178,7 @@
       } else {
         const x1 = Math.cos(angle) * 100; const y1 = Math.sin(angle) * 100;
         const x2 = Math.cos(angle + a) * 100; const y2 = Math.sin(angle + a) * 100;
-        const path = svg('path', { d: `M0,0L${x1},${y1}A100,100 0 ${a > Math.PI ? 1 : 0} 1 ${x2},${y2}Z`, fill: s.color, stroke: 'var(--zbx-card-bg, #fff)', 'stroke-width': 1 });
+        const path = svg('path', { d: `M0,0L${x1},${y1}A100,100 0 ${a > Math.PI ? 1 : 0} 1 ${x2},${y2}Z`, fill: s.color, class: 'zbx-pie-slice', 'stroke-width': 1 });
         path.append(title);
         root.append(path);
       }
@@ -184,7 +187,7 @@
     });
 
     if (doughnut) {
-      root.append(svg('circle', { r: 55, fill: 'var(--zbx-card-bg, #fff)' }));
+      root.append(svg('circle', { r: 55, class: 'zbx-pie-hole' }));
     }
 
     box.append(P.el('div', { class: 'zbx-pie' }, [root, legend(slices.map((s) => ({
@@ -226,12 +229,12 @@
     const value = ratio(g.value);
 
     // Threshold arc: each band in its threshold's colour; below the first threshold the arc
-    // background colour (Zabbix: empty_color, default #EBEBEB).
+    // background colour (Zabbix: empty_color; unset, the theme's: --zbx-gauge-empty).
     if (g.thArc && g.thresholds.length) {
       const w = Math.max(2, ((g.thArcSize || 5) / 100) * R);
       const first = ratio(g.thresholds[0].threshold);
       if (first > 0) {
-        root.append(svg('path', { d: arc(R - w / 2, 0, first), class: 'zbx-gauge-track', fill: 'none', 'stroke-width': w, ...(g.emptyColor ? { stroke: g.emptyColor } : {}) }));
+        root.append(svg('path', { d: arc(R - w / 2, 0, first), class: 'zbx-gauge-track', fill: 'none', 'stroke-width': w }, null, { stroke: g.emptyColor }));
       }
       g.thresholds.forEach((th, i) => {
         const f1 = ratio(th.threshold);
@@ -244,9 +247,10 @@
 
     // Value arc on its background.
     if (show.includes(5)) {
-      root.append(svg('path', { d: arc(rValue, 0, 1), class: 'zbx-gauge-track', fill: 'none', 'stroke-width': arcWidth, ...(g.emptyColor ? { stroke: g.emptyColor } : {}) }));
+      root.append(svg('path', { d: arc(rValue, 0, 1), class: 'zbx-gauge-track', fill: 'none', 'stroke-width': arcWidth }, null, { stroke: g.emptyColor }));
       if (value > 0) {
-        root.append(svg('path', { d: arc(rValue, 0, value), stroke: g.arcColor || '#0275B8', fill: 'none', 'stroke-width': arcWidth }));
+        // Unset: the theme's value arc colour (--zbx-gauge-arc, Zabbix's #0275B8 / dark #69808D).
+        root.append(svg('path', { d: arc(rValue, 0, value), class: 'zbx-gauge-arc', fill: 'none', 'stroke-width': arcWidth }, null, { stroke: g.arcColor }));
       }
     }
 
@@ -266,12 +270,13 @@
     // Needle.
     if (show.includes(3)) {
       const [x, y] = at(rValue, value);
-      // As Zabbix: the needle's colour, else the colour of the threshold reached, else #1F2C33.
+      // As Zabbix: the needle's colour, else the colour of the threshold reached, else the
+      // theme's (--zbx-gauge-needle: #1F2C33, dark #F2F2F2).
       let reached = '';
       g.thresholds.forEach((th) => { if (g.value >= th.threshold) { reached = th.color; } });
-      const colour = g.needleColor || reached || '#1F2C33';
-      root.append(svg('line', { x1: 0, y1: 0, x2: x.toFixed(2), y2: y.toFixed(2), stroke: colour, 'stroke-width': 3, 'stroke-linecap': 'round' }));
-      root.append(svg('circle', { r: 5, fill: colour }));
+      const colour = g.needleColor || reached;
+      root.append(svg('line', { x1: 0, y1: 0, x2: x.toFixed(2), y2: y.toFixed(2), class: 'zbx-gauge-needle', 'stroke-width': 3, 'stroke-linecap': 'round' }, null, { stroke: colour }));
+      root.append(svg('circle', { r: 5, class: 'zbx-gauge-needle', 'stroke-width': 0 }, null, { stroke: colour, fill: colour }));
     }
 
     if (show.includes(2)) {

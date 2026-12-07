@@ -171,6 +171,27 @@ To show the portal over the **whole page width** in Helix Ultimate:
 Setting the component column to 12 is not enough: the row itself stays in Helix's fixed-width
 container until the section is full width.
 
+### Dark mode
+
+The portal pages follow the template: light on a light page, dark on a dark one. Nothing has to be
+set. It decides as follows:
+
+1. `data-bs-theme="dark"` or `"light"` (Bootstrap 5.3) or `data-color-scheme` (Joomla's own
+   templates) on `<html>`, `<body>` or any element around the component: used as it is.
+2. Otherwise the colour the template paints behind the portal: a dark background gives dark
+   cards. This covers templates with their own dark style (for example a dark Helix Ultimate
+   preset).
+3. The visitor's system setting alone does not switch the portal to dark: on a light template it
+   would put dark cards on a white page. A template that follows the system setting is followed
+   through 1 or 2, and the portal changes with it, also when the visitor switches.
+
+To force a mode, put `data-bs-theme="light"` or `data-bs-theme="dark"` on the template's
+`<html>` or `<body>` (or on an element around the component, for example in a template override).
+
+In dark mode the cards, tables, drop-downs, dialogs, gauges and clocks use Zabbix's dark theme
+colours. Severity, availability and threshold colours, and colours set in a widget, are the
+same as in light mode, as in Zabbix.
+
 ### Port and Connect via (Zabbix hosted locally)
 
 Both are optional and can be used together:
