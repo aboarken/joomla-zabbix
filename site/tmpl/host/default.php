@@ -12,7 +12,7 @@ use Joomla\CMS\Language\Text;
 
 $h = $this->host;
 ?>
-<div class="com-zabbix zbx-portal" data-zbx-root>
+<div class="com-zabbix zbx-portal" data-zbx-root<?php echo $this->themeAttributes; ?>>
     <a class="zbx-back" href="<?php echo $this->backUrl; ?>"><span aria-hidden="true">←</span> <?php echo Text::_('COM_ZABBIX_HOST_BACK'); ?></a>
 
     <?php if ($this->error !== null) : ?>

@@ -173,8 +173,13 @@ container until the section is full width.
 
 ### Dark mode
 
-The portal pages follow the template: light on a light page, dark on a dark one. Nothing has to be
-set. It decides as follows:
+*Integration Settings → System → Dark mode*:
+
+- **Follow the template** (default): light on a light page, dark on a dark one (below).
+- **Always light** or **Always dark**: whatever the template. The portal then draws its own page
+  behind the title, tabs and toolbar too, so they stay readable on a template of the other mode.
+
+Following the template, the portal decides as follows:
 
 1. `data-bs-theme="dark"` or `"light"` (Bootstrap 5.3) or `data-color-scheme` (Joomla's own
    templates) on `<html>`, `<body>` or any element around the component: used as it is.
@@ -185,8 +190,9 @@ set. It decides as follows:
    would put dark cards on a white page. A template that follows the system setting is followed
    through 1 or 2, and the portal changes with it, also when the visitor switches.
 
-To force a mode, put `data-bs-theme="light"` or `data-bs-theme="dark"` on the template's
-`<html>` or `<body>` (or on an element around the component, for example in a template override).
+A template can also set the mode itself, with `data-bs-theme="light"` or `data-bs-theme="dark"`
+on its `<html>` or `<body>` (or on an element around the component, for example in a template
+override).
 
 In dark mode the cards, tables, drop-downs, dialogs, gauges and clocks use Zabbix's dark theme
 colours. Severity, availability and threshold colours, and colours set in a widget, are the

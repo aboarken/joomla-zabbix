@@ -1,0 +1,1 @@
+-- 1.6.0: no database changes (the Dark mode setting is a row in #__zabbix_settings, added on the first save).

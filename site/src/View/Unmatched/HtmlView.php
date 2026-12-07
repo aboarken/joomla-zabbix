@@ -24,11 +24,20 @@ final class HtmlView extends BaseHtmlView
 
     public string $kind = '';
 
+    /** Dark mode set in Integration Settings ('' = as the template). */
+    public string $themeAttributes = '';
+
     public function display($tpl = null): void
     {
         $input        = Factory::getApplication()->getInput();
         $this->status = $input->getCmd('status', 'none');
         $this->kind   = $input->getCmd('kind', '');
+
+        try {
+            $this->themeAttributes = Factory::getApplication()->bootComponent('com_zabbix')->getSettingsRepository()->load()->themeAttributes();
+        } catch (\Throwable) {
+            // The settings cannot be read: the page follows the template.
+        }
 
         $document = $this->getDocument();
         $document->setTitle(Text::_('COM_ZABBIX_UNMATCHED_TITLE'));

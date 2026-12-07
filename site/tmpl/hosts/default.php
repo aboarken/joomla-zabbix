@@ -25,7 +25,7 @@ $cardUrl = function (array $set) use ($f): string {
     return Route::_('index.php?option=com_zabbix&view=hosts' . ($query ? '&' . http_build_query($query) : ''));
 };
 ?>
-<div class="com-zabbix zbx-portal" data-zbx-root>
+<div class="com-zabbix zbx-portal" data-zbx-root<?php echo $this->themeAttributes; ?>>
     <div class="zbx-head">
         <div>
             <?php if ($this->showPageHeading) : ?>

@@ -3,6 +3,14 @@
 All notable changes to `com_zabbix` are documented in this file.
 Versions follow the component manifest (`zabbix.xml`) and use [Semantic Versioning](https://semver.org/).
 
+## [1.6.0] - 2026-12-07
+
+### Added
+- **Integration Settings → System → Dark mode**: *Follow the template* (default, as in 1.5.0),
+  *Always light* or *Always dark*. A fixed mode is drawn at once (no change after the page has
+  loaded), and the portal draws its own page behind the title, tabs and toolbar, so they stay
+  readable on a template of the other mode.
+
 ## [1.5.0] - 2026-12-07
 
 ### Added

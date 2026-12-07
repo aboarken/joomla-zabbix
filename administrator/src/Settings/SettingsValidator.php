@@ -246,6 +246,9 @@ final class SettingsValidator
         $values['date_format'] = \in_array($date, Settings::DATE_FORMATS, true) ? $date : 'd/m/Y';
         $values['time_format'] = \in_array($time, Settings::TIME_FORMATS, true) ? $time : 'H:i';
 
+        $mode                 = self::str($input['color_mode'] ?? '');
+        $values['color_mode'] = \in_array($mode, Settings::COLOR_MODES, true) ? $mode : 'auto';
+
         $zone = trim(self::str($input['display_timezone'] ?? ''));
 
         if ($zone !== '' && !\in_array($zone, \DateTimeZone::listIdentifiers(), true)) {

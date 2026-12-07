@@ -43,6 +43,19 @@ final class SettingsTest extends TestCase
         self::assertSame('', (new Settings(['zabbix_url' => 'https://z.example.org', 'show_links' => '0']))->frontendUrl());
     }
 
+    public function testDarkModeSetting(): void
+    {
+        self::assertSame('auto', (new Settings())->colorMode(), 'follows the template by default');
+        self::assertSame('', (new Settings())->themeAttributes(), 'portal.js decides');
+        self::assertSame(' data-zbx-theme="dark" data-zbx-mode="fixed"', (new Settings(['color_mode' => 'dark']))->themeAttributes());
+        self::assertSame(' data-zbx-theme="light" data-zbx-mode="fixed"', (new Settings(['color_mode' => 'light']))->themeAttributes());
+        self::assertSame('', (new Settings(['color_mode' => '" onload="x']))->themeAttributes(), 'an unknown stored value is never written into the page');
+
+        self::assertSame('dark', self::validator()->validate(self::form(['color_mode' => 'dark']), new Settings())['color_mode']);
+        self::assertSame('auto', self::validator()->validate(self::form(['color_mode' => 'purple']), new Settings())['color_mode']);
+        self::assertSame('auto', self::validator()->validate(self::form(), new Settings())['color_mode'], 'a form without the field (older page) keeps the default');
+    }
+
     public function testNewTokenIsEncryptedAndEmptyKeepsTheStoredOne(): void
     {
         $values = self::validator()->validate(self::form(['api_token' => self::TOKEN]), new Settings());
