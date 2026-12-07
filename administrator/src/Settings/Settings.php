@@ -35,6 +35,9 @@ final class Settings
     /** Dashboard refresh choices, in seconds (0 = never). */
     public const REFRESH_CHOICES = [0, 30, 60, 120, 300, 600, 900];
 
+    /** Dark mode of the portal pages: as the template (auto), or always light or dark. */
+    public const COLOR_MODES = ['auto', 'light', 'dark'];
+
     public const DEFAULTS = [
         // Connection: Zabbix front-end address (with or without /api_jsonrpc.php)
         'zabbix_url'      => '',
@@ -66,6 +69,7 @@ final class Settings
         'date_format'     => 'd/m/Y',
         'time_format'     => 'H:i',
         'display_timezone' => '',
+        'color_mode'      => 'auto',
     ];
 
     /** Names never sent to the browser. */
@@ -243,6 +247,25 @@ final class Settings
         $format = $this->get('time_format');
 
         return \in_array($format, self::TIME_FORMATS, true) ? $format : 'H:i';
+    }
+
+    /** 'auto' (as the template), 'light' or 'dark'. */
+    public function colorMode(): string
+    {
+        $mode = $this->get('color_mode');
+
+        return \in_array($mode, self::COLOR_MODES, true) ? $mode : 'auto';
+    }
+
+    /**
+     * Attributes for the portal's root element: a fixed mode is drawn by portal.css at once and
+     * left alone by portal.js; '' when the portal follows the template.
+     */
+    public function themeAttributes(): string
+    {
+        $mode = $this->colorMode();
+
+        return $mode === 'auto' ? '' : ' data-zbx-theme="' . $mode . '" data-zbx-mode="fixed"';
     }
 
     /** '' = Joomla's own (user or site) time zone. */

@@ -13,7 +13,7 @@ use Joomla\CMS\Router\Route;
 
 $layout = $this->layout;
 ?>
-<div class="com-zabbix zbx-portal" data-zbx-root>
+<div class="com-zabbix zbx-portal" data-zbx-root<?php echo $this->themeAttributes; ?>>
     <div class="zbx-head">
         <div>
             <?php if ($this->showPageHeading) : ?>

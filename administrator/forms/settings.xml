@@ -92,5 +92,10 @@
         <field name="display_timezone" type="timezone" label="COM_ZABBIX_SETTINGS_TIMEZONE" description="COM_ZABBIX_SETTINGS_TIMEZONE_DESC">
             <option value="">COM_ZABBIX_SETTINGS_TIMEZONE_JOOMLA</option>
         </field>
+        <field name="color_mode" type="list" label="COM_ZABBIX_SETTINGS_COLOR_MODE" description="COM_ZABBIX_SETTINGS_COLOR_MODE_DESC" default="auto" validate="options">
+            <option value="auto">COM_ZABBIX_SETTINGS_COLOR_MODE_AUTO</option>
+            <option value="light">COM_ZABBIX_SETTINGS_COLOR_MODE_LIGHT</option>
+            <option value="dark">COM_ZABBIX_SETTINGS_COLOR_MODE_DARK</option>
+        </field>
     </fieldset>
 </form>

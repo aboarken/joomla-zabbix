@@ -30,6 +30,9 @@ trait PortalViewTrait
 
     public Formatter $f;
 
+    /** Dark mode set in Integration Settings, for the portal's root element ('' = as the template). */
+    public string $themeAttributes = '';
+
     /** Severity names (0-5), translated. */
     public static function severityName(int $severity): string
     {
@@ -58,6 +61,7 @@ trait PortalViewTrait
         $this->pageHeading     = $heading;
         $this->showPageHeading = $show;
         $this->f               = $model->formatter();
+        $this->themeAttributes = $model->settings()->themeAttributes();
 
         $this->setPortalTitle($title);
 

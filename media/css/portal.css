@@ -466,3 +466,18 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, var(-
 /* Links on the portal's dark cards, whatever colour the template gives links. */
 [data-zbx-root][data-zbx-theme="dark"] a:not(.zbx-btn):not(.zbx-card),
 :is([data-bs-theme="dark"], [data-color-scheme="dark"]) [data-zbx-root]:not([data-zbx-theme="light"]) a:not(.zbx-btn):not(.zbx-card) { color: var(--zbx-link); }
+
+/* Fixed in Integration Settings → System → Dark mode (data-zbx-mode="fixed"): the portal paints
+   its own page behind the title, tabs and toolbar too, so they stay readable on a template of
+   the other mode. Dark: Zabbix's dark page colour. Light: white, Bootstrap's text and link
+   colours (a dark template's light text and links would not read on it). */
+[data-zbx-root][data-zbx-mode="fixed"] { padding-block: 1rem; border-radius: .75rem; }
+[data-zbx-root][data-zbx-mode="fixed"][data-zbx-theme="dark"] { background: #0e1012; }
+[data-zbx-root][data-zbx-mode="fixed"][data-zbx-theme="light"] {
+  color-scheme: light;
+  color: #212529;
+  background: #fff;
+  --zbx-card-bg: #fff;
+}
+[data-zbx-root][data-zbx-mode="fixed"][data-zbx-theme="light"] a:not(.zbx-btn):not(.zbx-card) { color: #0a58ca; }
+[data-zbx-root][data-zbx-mode="fixed"] :is(h1, h2, h3) { color: inherit; }

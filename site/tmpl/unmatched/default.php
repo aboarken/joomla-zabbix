@@ -17,7 +17,7 @@ $key = match ($this->status) {
     default     => 'COM_ZABBIX_UNMATCHED_NOT_FOUND',
 };
 ?>
-<div class="com-zabbix zbx-portal" data-zbx-root>
+<div class="com-zabbix zbx-portal" data-zbx-root<?php echo $this->themeAttributes; ?>>
     <h1 class="h2"><?php echo Text::_('COM_ZABBIX_UNMATCHED_TITLE'); ?></h1>
     <?php if ($this->status === 'pending') : ?>
         <div class="zbx-alert zbx-alert--info" role="status"><?php echo Text::_($key); ?></div>

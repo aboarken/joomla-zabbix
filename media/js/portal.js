@@ -201,6 +201,7 @@
    * 3. else (nothing painted) the browser's canvas: dark only if the page asks for a dark colour
    *    scheme and the system is dark.
    * Kept up to date when the template switches (attribute or class changes, system setting).
+   * Not when Integration Settings → System → Dark mode fixes the mode (data-zbx-mode="fixed").
    */
   const rgb = (colour) => {
     const m = /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)/.exec(colour || '');
@@ -245,7 +246,8 @@
   };
 
   const applyTheme = () => {
-    document.querySelectorAll('[data-zbx-root]').forEach((root) => {
+    // A mode fixed in Integration Settings (data-zbx-mode="fixed") is left as the page has it.
+    document.querySelectorAll('[data-zbx-root]:not([data-zbx-mode="fixed"])').forEach((root) => {
       const theme = pageTheme(root);
 
       if (root.getAttribute('data-zbx-theme') !== theme) {
