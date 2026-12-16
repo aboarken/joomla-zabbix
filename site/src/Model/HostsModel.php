@@ -26,7 +26,7 @@ final class HostsModel extends PortalModel
     public const AVAILABILITIES = ['', Availability::AVAILABLE, Availability::UNAVAILABLE, Availability::UNKNOWN, Availability::MIXED];
     public const PROBLEMS       = ['', 'with', 'without'];
 
-    /** @return array<string, string> groupid => name */
+    /** @return array<array-key, string> groupid => name (numeric ids become int keys) */
     public function groups(): array
     {
         return $this->zabbix()->getAccessService()->readableGroups($this->scope());
@@ -35,12 +35,13 @@ final class HostsModel extends PortalModel
     /**
      * @param  array{group: string, search: string, status: string, availability: string, problems: string}  $filters
      *
-     * @return array{hosts: list<array<string, mixed>>, cards: array<string, int>}
+     * @return array{hosts: list<array<string, mixed>>, cards: array<string, int>, capped: bool}
      */
     public function hosts(array $filters): array
     {
         $groups = $filters['group'] !== '' ? [$filters['group']] : [];
-        $all    = $this->zabbix()->getHostService()->hosts($this->scope(), $groups, $filters['search'], $this->settings()->maxHosts());
+        $service = $this->zabbix()->getHostService();
+        $all     = $service->hosts($this->scope(), $groups, $filters['search'], $this->settings()->maxHosts());
 
         $cards = [
             'total'       => \count($all),
@@ -71,6 +72,6 @@ final class HostsModel extends PortalModel
               };
         }));
 
-        return ['hosts' => $hosts, 'cards' => $cards];
+        return ['hosts' => $hosts, 'cards' => $cards, 'capped' => $service->countsCapped()];
     }
 }

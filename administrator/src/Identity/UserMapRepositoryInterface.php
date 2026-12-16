@@ -26,4 +26,11 @@ interface UserMapRepositoryInterface
      * @return list<int>
      */
     public function linkedTo(string $zabbixUserId): array;
+
+    /**
+     * Delete the mappings of Joomla users that no longer exist (deleted in Users: Manage).
+     *
+     * @return list<int>  the Joomla user ids whose mappings were deleted
+     */
+    public function removeOrphans(): array;
 }

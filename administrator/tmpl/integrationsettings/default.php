@@ -36,7 +36,7 @@ $test = $this->test;
                 <li><?php echo Text::_('COM_ZABBIX_SETTINGS_CONNECT_VIA_STATUS'); ?>:
                     <strong><?php echo $this->connectVia !== '' ? $this->escape($this->connectVia) : Text::_('COM_ZABBIX_SETTINGS_DIRECT'); ?></strong></li>
                 <li><?php echo Text::_('COM_ZABBIX_SETTINGS_TOKEN_STATUS'); ?>:
-                    <strong><?php echo Text::_($this->hasToken ? 'COM_ZABBIX_SETTINGS_STORED' : 'COM_ZABBIX_SETTINGS_NOT_SET'); ?></strong></li>
+                    <strong><?php echo Text::_(!$this->hasToken ? 'COM_ZABBIX_SETTINGS_NOT_SET' : ($this->tokenState === 'ok' ? 'COM_ZABBIX_SETTINGS_STORED' : 'COM_ZABBIX_SETTINGS_STORED_UNREADABLE')); ?></strong></li>
                 <li><?php echo Text::_('COM_ZABBIX_SETTINGS_SECRET_SOURCE'); ?>: <strong><?php echo Text::_($secretLabel); ?></strong></li>
             </ul>
         </div>
@@ -46,6 +46,10 @@ $test = $this->test;
         <div class="alert alert-warning"><?php echo Text::sprintf('COM_ZABBIX_SETTINGS_WARN_ENV_SHORT', SecretProvider::ENV_NAME, SecretProvider::MIN_ENV_LENGTH); ?></div>
     <?php elseif ($this->secretSource !== SecretProvider::SOURCE_ENV) : ?>
         <div class="alert alert-info"><?php echo Text::sprintf('COM_ZABBIX_SETTINGS_HINT_ENV_SECRET', SecretProvider::ENV_NAME, SecretProvider::MIN_ENV_LENGTH); ?></div>
+    <?php endif; ?>
+
+    <?php if (\in_array($this->tokenState, ['key_changed', 'unreadable', 'no_secret'], true)) : ?>
+        <div class="alert alert-danger"><?php echo Text::_('COM_ZABBIX_SETTINGS_WARN_TOKEN_' . strtoupper($this->tokenState)); ?></div>
     <?php endif; ?>
 
     <?php if ($this->openRegistration) : ?>

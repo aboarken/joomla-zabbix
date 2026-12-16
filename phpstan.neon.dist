@@ -1,0 +1,38 @@
+# Static analysis of com_zabbix against Joomla's own classes.
+#
+# Joomla is not a Composer package: set JOOMLA_PATH to an unpacked Joomla 6 release (the CI
+# workflow downloads the oldest supported one, 6.0.0), then run: composer run phpstan
+parameters:
+    level: 6
+    # The versions script.php accepts, so its version checks are not "always false".
+    phpVersion:
+        min: 80300
+        max: 80599
+    paths:
+        - administrator/services
+        - administrator/src
+        - site/src
+        - script.php
+    # The installer compares it with the minimum version: its value is known only on the site.
+    dynamicConstantNames:
+        - JVERSION
+    bootstrapFiles:
+        - build/phpstan/constants.php
+    scanDirectories:
+        - %env.JOOMLA_PATH%/libraries/src
+        - %env.JOOMLA_PATH%/libraries/vendor
+    excludePaths:
+        analyseAndScan:
+            - %env.JOOMLA_PATH%/libraries/vendor/*/tests/*
+    ignoreErrors:
+        # Joomla types $this->app and getApplication() as CMSApplicationInterface and getDocument()
+        # as Document; the administrator and site applications and the HTML document have these
+        # methods, and Joomla core calls them the same way.
+        -
+            identifier: method.notFound
+            message: '#^Call to an undefined method Joomla\\CMS\\Application\\CMSApplicationInterface::(getUserState|setUserState|setHeader|sendHeaders|allowCache|getMenu)\(\)\.$#'
+        -
+            identifier: method.notFound
+            message: '#^Call to an undefined method Joomla\\CMS\\Document\\Document::getToolbar\(\)\.$#'
+        # "$object?->property ?? default": kept for readability where the object can be null.
+        - identifier: nullsafe.neverNull

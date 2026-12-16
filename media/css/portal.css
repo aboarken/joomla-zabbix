@@ -148,6 +148,7 @@ a.zbx-card:hover { text-decoration: none; background: var(--zbx-tone-soft, var(-
 .zbx-prewrap { white-space: pre-wrap; }
 .zbx-error-text { color: var(--zbx-error); }
 .zbx-empty, .zbx-loading { margin: .5rem 0; color: var(--zbx-muted); }
+.zbx-note { margin: .25rem 0 .5rem; font-size: .8125rem; color: var(--zbx-muted); }
 .zbx-ok { color: var(--zbx-success); }
 .zbx-tag { display: inline-block; padding: 0 .375rem; margin: 0 .25rem .25rem 0; font-size: .8125rem; background: var(--zbx-soft); border: 1px solid var(--zbx-border); border-radius: .25rem; }
 .zbx-pagination { margin: 1rem 0; }

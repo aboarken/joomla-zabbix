@@ -17,17 +17,23 @@ namespace ZabbixPortal\Component\Zabbix\Administrator\Security;
  * database (see SecretProvider). Each ciphertext is bound to a context string through GCM
  * associated data, so a value copied to another setting fails to decrypt.
  *
- * Format: "v1:" . base64(nonce[12] . tag[16] . ciphertext)
+ * Format: "v2:" . key id . ":" . base64(nonce[12] . tag[16] . ciphertext). The key id (16 hex
+ * characters, derived from the master secret with its own HKDF label, so it reveals nothing about
+ * the key) tells a changed master secret apart from a damaged value. "v1:" . base64(...) values,
+ * written before 1.7.0, have no key id and are still read.
  */
 final class KeyVault
 {
     public const CONTEXT_API_TOKEN = 'api-token';
 
-    private const VERSION = 'v1';
+    private const VERSION = 'v2';
     private const CIPHER  = 'aes-256-gcm';
     private const INFO    = 'com_zabbix/secret-encryption/v1';
+    private const KID     = 'com_zabbix/key-id/v1';
 
     private string $key;
+
+    private string $keyId;
 
     public function __construct(#[\SensitiveParameter] string $masterSecret)
     {
@@ -35,7 +41,25 @@ final class KeyVault
             throw new KeyVaultException('The encryption secret is too short');
         }
 
-        $this->key = hash_hkdf('sha256', $masterSecret, 32, self::INFO);
+        $this->key   = hash_hkdf('sha256', $masterSecret, 32, self::INFO);
+        $this->keyId = bin2hex(hash_hkdf('sha256', $masterSecret, 8, self::KID));
+    }
+
+    /** Identifies the master secret (not the key): 16 hex characters. */
+    public function keyId(): string
+    {
+        return $this->keyId;
+    }
+
+    /**
+     * Whether a stored value was encrypted with this master secret: true or false for values with a
+     * key id, null for older values without one.
+     */
+    public function isOwnKey(string $blob): ?bool
+    {
+        $parts = explode(':', $blob, 3);
+
+        return $parts[0] === self::VERSION && \count($parts) === 3 ? hash_equals($this->keyId, $parts[1]) : null;
     }
 
     public function encrypt(#[\SensitiveParameter] string $plaintext, string $context): string
@@ -48,14 +72,26 @@ final class KeyVault
             throw new KeyVaultException('Encryption failed');
         }
 
-        return self::VERSION . ':' . base64_encode($nonce . $tag . $ct);
+        return self::VERSION . ':' . $this->keyId . ':' . base64_encode($nonce . $tag . $ct);
     }
 
+    /**
+     * @throws KeyVaultException  with code KeyVaultException::KEY_CHANGED when the value was
+     *                            encrypted with another master secret
+     */
     public function decrypt(string $blob, string $context): string
     {
-        [$version, $payload] = array_pad(explode(':', $blob, 2), 2, '');
+        $parts = explode(':', $blob, 3);
 
-        if ($version !== self::VERSION) {
+        if ($parts[0] === self::VERSION && \count($parts) === 3) {
+            if (!hash_equals($this->keyId, $parts[1])) {
+                throw new KeyVaultException('Encrypted with another secret', KeyVaultException::KEY_CHANGED);
+            }
+
+            $payload = $parts[2];
+        } elseif ($parts[0] === 'v1' && \count($parts) === 2) {
+            $payload = $parts[1];
+        } else {
             throw new KeyVaultException('Unsupported ciphertext version');
         }
 
@@ -76,7 +112,7 @@ final class KeyVault
 
     public function __debugInfo(): array
     {
-        return ['key' => '[redacted]'];
+        return ['key' => '[redacted]', 'keyId' => $this->keyId];
     }
 
     public function __serialize(): array

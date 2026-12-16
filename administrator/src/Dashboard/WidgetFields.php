@@ -22,7 +22,7 @@ final class WidgetFields
     /** @var array<string, string> */
     private array $values = [];
 
-    /** @param list<array<string, mixed>> $fields */
+    /** @param array<mixed> $fields  the widget's fields, as the API sent them */
     public function __construct(array $fields)
     {
         foreach ($fields as $field) {

@@ -8,6 +8,7 @@
 
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Router\Route;
+use ZabbixPortal\Component\Zabbix\Administrator\Monitoring\ProblemService;
 
 /** @var \ZabbixPortal\Component\Zabbix\Site\View\Hosts\HtmlView $this */
 
@@ -45,6 +46,10 @@ $cardUrl = function (array $set) use ($f): string {
                 </a>
             <?php endforeach; ?>
         </div>
+
+        <?php if ($this->problemsCapped) : ?>
+            <p class="zbx-note"><?php echo Text::sprintf('COM_ZABBIX_HOSTS_PROBLEMS_CAPPED', ProblemService::MAX); ?></p>
+        <?php endif; ?>
 
         <form method="get" action="<?php echo Route::_('index.php?option=com_zabbix&view=hosts'); ?>" class="zbx-filters" role="search">
             <?php echo $this->formHidden('hosts'); ?>

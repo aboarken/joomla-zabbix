@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS `#__zabbix_usermap` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 DEFAULT COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS `#__zabbix_cache` (
-  `cache_key` VARCHAR(191) NOT NULL,
+  `cache_key` VARCHAR(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   `user_id` INT UNSIGNED NOT NULL DEFAULT 0,
   `expires` BIGINT NOT NULL,
   `value` MEDIUMTEXT NOT NULL,

@@ -27,7 +27,7 @@ final class AccessResolver
     public const PERM_READ_WRITE = 3;
 
     /**
-     * @param list<array<string, mixed>> $userGroups  usergroup.get rows for the user's groups
+     * @param array<mixed> $userGroups  usergroup.get rows for the user's groups, as the API sent them
      */
     public function resolve(DirectoryUser $user, array $userGroups): AccessScope
     {

@@ -106,7 +106,7 @@ return new class () implements ServiceProviderInterface {
 
                 try {
                     $vault = $c->get(KeyVault::class);
-                } catch (KeyVaultException $e) {
+                } catch (KeyVaultException $e) { // @phpstan-ignore catch.neverThrown (the KeyVault factory above throws it)
                     throw new ZabbixException(ZabbixException::NOT_CONFIGURED, 'No encryption secret for the API token', '', '', $e);
                 }
 
@@ -115,7 +115,8 @@ return new class () implements ServiceProviderInterface {
                     $settings->apiToken($vault),
                     new CurlTransport(),
                     $settings->transportOptions(),
-                    $c->get(JoomlaLogger::class)
+                    $c->get(JoomlaLogger::class),
+                    $c->get(CacheInterface::class)
                 );
             }
         );
@@ -192,7 +193,7 @@ return new class () implements ServiceProviderInterface {
             )
         );
 
-        $container->share(EndpointProbe::class, static fn (Container $c): EndpointProbe => new EndpointProbe($c->get(JsonRpcClient::class)));
+        $container->share(EndpointProbe::class, static fn (Container $c): EndpointProbe => new EndpointProbe($c->get(JsonRpcClient::class)->withoutSharedCache()));
 
         $container->set(
             ComponentInterface::class,

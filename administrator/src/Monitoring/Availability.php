@@ -46,7 +46,7 @@ final class Availability
     }
 
     /**
-     * @param list<array<string, mixed>> $interfaces
+     * @param array<mixed> $interfaces  the host's interfaces, as the API sent them
      */
     public static function of(array $interfaces, int|string|null $activeAvailable = 0): string
     {

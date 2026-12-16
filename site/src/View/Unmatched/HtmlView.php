@@ -13,6 +13,7 @@ namespace ZabbixPortal\Component\Zabbix\Site\View\Unmatched;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
+use ZabbixPortal\Component\Zabbix\Administrator\Support\ComponentAccess;
 
 /**
  * Shown instead of a portal page when the user is not linked to a Zabbix user (default layout)
@@ -20,6 +21,8 @@ use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
  */
 final class HtmlView extends BaseHtmlView
 {
+    use ComponentAccess;
+
     public string $status = 'none';
 
     public string $kind = '';
@@ -34,7 +37,7 @@ final class HtmlView extends BaseHtmlView
         $this->kind   = $input->getCmd('kind', '');
 
         try {
-            $this->themeAttributes = Factory::getApplication()->bootComponent('com_zabbix')->getSettingsRepository()->load()->themeAttributes();
+            $this->themeAttributes = $this->zabbix()->getSettingsRepository()->load()->themeAttributes();
         } catch (\Throwable) {
             // The settings cannot be read: the page follows the template.
         }

@@ -29,6 +29,9 @@ final class HtmlView extends BaseHtmlView
 
     public bool $hasToken = false;
 
+    /** IntegrationsettingsModel::tokenState(): '', 'ok', 'key_changed', 'unreadable' or 'no_secret'. */
+    public string $tokenState = '';
+
     public string $apiUrl = '';
 
     public bool $verifiesTls = true;
@@ -55,6 +58,7 @@ final class HtmlView extends BaseHtmlView
         $this->secretSource      = $model->secretSource();
         $this->secretEnvTooShort = $model->secretEnvTooShort();
         $this->hasToken          = $settings->hasToken();
+        $this->tokenState        = $model->tokenState();
         $this->apiUrl            = $settings->apiUrl();
         $this->verifiesTls       = $settings->verifiesTls();
         $this->connectVia        = $settings->connectVia();

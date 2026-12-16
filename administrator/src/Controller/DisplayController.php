@@ -22,6 +22,10 @@ final class DisplayController extends BaseController
     /** Administrator views that exist in this version. */
     private const VIEWS = ['integrationsettings', 'usermappings', 'usermap', 'endpoints'];
 
+    /**
+     * @param  bool                  $cachable
+     * @param  array<string, mixed>  $urlparams
+     */
     public function display($cachable = false, $urlparams = [])
     {
         // Settings, mappings and diagnostics are security-sensitive: super-user level only.

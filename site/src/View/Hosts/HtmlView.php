@@ -29,7 +29,7 @@ final class HtmlView extends BaseHtmlView
     /** @var array{group: string, search: string, status: string, availability: string, problems: string} */
     public array $filters = ['group' => '', 'search' => '', 'status' => '', 'availability' => '', 'problems' => ''];
 
-    /** @var array<string, string> */
+    /** @var array<array-key, string> host group id => name (PHP keeps numeric ids as int keys) */
     public array $groups = [];
 
     /** @var list<array<string, mixed>> */
@@ -41,6 +41,9 @@ final class HtmlView extends BaseHtmlView
     public ?Pagination $pagination = null;
 
     public ?ZabbixException $error = null;
+
+    /** Problem counts come from the ProblemService::MAX newest problems: there are more. */
+    public bool $problemsCapped = false;
 
     public function display($tpl = null): void
     {
@@ -67,7 +70,8 @@ final class HtmlView extends BaseHtmlView
             }
 
             $result      = $model->hosts($this->filters);
-            $this->cards = $result['cards'];
+            $this->cards          = $result['cards'];
+            $this->problemsCapped = $result['capped'];
             $start       = max(0, $input->getUint('limitstart', 0));
             $total       = \count($result['hosts']);
             $start       = $start >= $total ? 0 : $start;

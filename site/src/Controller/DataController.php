@@ -37,6 +37,9 @@ final class DataController extends BaseController
      * This controller shows no pages. Joomla gives every controller a "display" task (also used
      * for unknown tasks), which would render a portal view without the checks of
      * DisplayController; it is refused here.
+     *
+     * @param  bool                  $cachable
+     * @param  array<string, mixed>  $urlparams
      */
     public function display($cachable = false, $urlparams = [])
     {

@@ -33,6 +33,7 @@ final class HtmlView extends BaseHtmlView
     /** @var list<array<string, mixed>> */
     public array $items = [];
 
+    /** @var array<string, mixed> settings for host.js */
     public array $config = [];
 
     public string $zabbixLink = '';

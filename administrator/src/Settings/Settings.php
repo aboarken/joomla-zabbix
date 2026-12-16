@@ -75,6 +75,11 @@ final class Settings
     /** Names never sent to the browser. */
     public const SECRET_NAMES = ['api_token_enc'];
 
+    /** States of the stored API token (tokenState()). */
+    public const TOKEN_OK          = 'ok';
+    public const TOKEN_KEY_CHANGED = 'key_changed';
+    public const TOKEN_UNREADABLE  = 'unreadable';
+
     /** @param array<string, string> $values */
     public function __construct(private readonly array $values = [])
     {
@@ -169,7 +174,33 @@ final class Settings
         try {
             return $vault->decrypt($this->get('api_token_enc'), KeyVault::CONTEXT_API_TOKEN);
         } catch (KeyVaultException $e) {
-            throw new ZabbixException(ZabbixException::NOT_CONFIGURED, 'The API token cannot be decrypted', 'Encryption secret changed? Enter the token again.', '', $e);
+            throw new ZabbixException(
+                ZabbixException::NOT_CONFIGURED,
+                'The API token cannot be decrypted',
+                $e->getCode() === KeyVaultException::KEY_CHANGED
+                    ? 'The encryption secret changed after the token was saved. Enter the token again.'
+                    : 'Encryption secret changed? Enter the token again.',
+                '',
+                $e
+            );
+        }
+    }
+
+    /**
+     * Whether the stored token can be decrypted, for Integration Settings ('' without a token).
+     */
+    public function tokenState(KeyVault $vault): string
+    {
+        if (!$this->hasToken()) {
+            return '';
+        }
+
+        try {
+            $vault->decrypt($this->get('api_token_enc'), KeyVault::CONTEXT_API_TOKEN);
+
+            return self::TOKEN_OK;
+        } catch (KeyVaultException $e) {
+            return $e->getCode() === KeyVaultException::KEY_CHANGED ? self::TOKEN_KEY_CHANGED : self::TOKEN_UNREADABLE;
         }
     }
 

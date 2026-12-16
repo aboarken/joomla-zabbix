@@ -9,6 +9,7 @@ namespace ZabbixPortal\Component\Zabbix\Tests\Integration;
 use Joomla\Database\DatabaseFactory;
 use Joomla\Database\DatabaseInterface;
 use PHPUnit\Framework\TestCase;
+use ZabbixPortal\Component\Zabbix\Administrator\Api\JsonRpcClient;
 use ZabbixPortal\Component\Zabbix\Administrator\Audit\AuditLogInterface;
 use ZabbixPortal\Component\Zabbix\Administrator\Audit\DbAuditLog;
 use ZabbixPortal\Component\Zabbix\Administrator\Cache\DbCache;
@@ -17,6 +18,7 @@ use ZabbixPortal\Component\Zabbix\Administrator\Identity\UserMapping;
 use ZabbixPortal\Component\Zabbix\Administrator\Security\RateLimiter;
 use ZabbixPortal\Component\Zabbix\Administrator\Settings\SettingsRepository;
 use ZabbixPortal\Component\Zabbix\Tests\Support\ArrayLogger;
+use ZabbixPortal\Component\Zabbix\Tests\Support\FakeTransport;
 
 /**
  * The component's database classes against a real database, with the tables made by the
@@ -146,6 +148,60 @@ final class DatabaseTest extends TestCase
         self::assertNull($repo->find(10));
     }
 
+    public function testMappingsOfDeletedUsersAreRemoved(): void
+    {
+        // Joomla's own table, reduced to the column the query uses.
+        $users = $this->db->quoteName($this->db->getPrefix() . 'users');
+        $this->db->setQuery('CREATE TABLE ' . $users . ' (' . $this->db->quoteName('id') . ' INTEGER NOT NULL PRIMARY KEY)')->execute();
+
+        try {
+            foreach ([20, 22] as $id) {
+                $this->db->setQuery('INSERT INTO ' . $users . ' (' . $this->db->quoteName('id') . ') VALUES (' . $id . ')')->execute();
+            }
+
+            $repo = new DbUserMapRepository($this->db);
+
+            foreach ([20, 21, 22, 23] as $id) {
+                $repo->save(new UserMapping($id, '7', 'z', 'u@example.org', UserMapping::STATUS_ACTIVE, UserMapping::SOURCE_AUTO, null, new \DateTimeImmutable('2026-12-01 10:00:00', new \DateTimeZone('UTC')), 0));
+            }
+
+            $removed = $repo->removeOrphans();
+            sort($removed);
+
+            self::assertSame([21, 23], $removed);
+            self::assertNotNull($repo->find(20));
+            self::assertNull($repo->find(21));
+            self::assertNotNull($repo->find(22));
+            self::assertSame([], $repo->removeOrphans(), 'nothing left to remove');
+        } finally {
+            $this->db->setQuery('DROP TABLE ' . $users)->execute();
+        }
+    }
+
+    public function testSharedLiveAnswersExpireAfterFifteenSeconds(): void
+    {
+        $now    = 1_800_000_000;
+        $clock  = static function () use (&$now): int {
+            return $now;
+        };
+        $fake   = new FakeTransport(['problem.get' => [['eventid' => '1']]]);
+        $client = fn (): JsonRpcClient => new JsonRpcClient('https://zabbix.test/api_jsonrpc.php', str_repeat('a', 64), $fake, shared: new DbCache($this->db, new ArrayLogger(), 300, $clock));
+
+        $client()->call('problem.get', ['limit' => 10]);
+        $client()->call('problem.get', ['limit' => 10]);
+        self::assertCount(1, $fake->calls, 'another page load within 15 s: shared');
+
+        $now += JsonRpcClient::SHARED_TTL;
+        $client()->call('problem.get', ['limit' => 10]);
+        self::assertCount(2, $fake->calls, 'after 15 s: asked again');
+
+        // Cache (minutes) 0: nothing is kept between page loads.
+        $off = fn (): JsonRpcClient => new JsonRpcClient('https://zabbix.test/api_jsonrpc.php', str_repeat('a', 64), $fake, shared: new DbCache($this->db, new ArrayLogger(), 0, $clock));
+        $off()->call('problem.get', ['limit' => 20]);
+        $off()->call('problem.get', ['limit' => 20]);
+        self::assertCount(4, $fake->calls);
+    }
+
     public function testCacheKeepsUsersApartAndExpires(): void
     {
         $now   = 1_800_000_000;
@@ -165,6 +221,12 @@ final class DatabaseTest extends TestCase
         self::assertSame(['who' => 'six'], $cache()->get(6, 'scope'), 'one user never gets another user\'s entry');
         self::assertNull($cache()->get(7, 'scope'));
         self::assertSame(['long' => true], $cache()->get(5, $long), 'long keys are hashed to fit the index');
+
+        // Keys are compared exactly (binary collation on MySQL): case makes a different entry.
+        $cache()->set(5, 'Key', ['case' => 'upper']);
+        $cache()->set(5, 'key', ['case' => 'lower']);
+        self::assertSame(['case' => 'upper'], $cache()->get(5, 'Key'));
+        self::assertSame(['case' => 'lower'], $cache()->get(5, 'key'));
 
         $cache()->set(5, 'scope', ['who' => 'five again']);
         self::assertSame(['who' => 'five again'], $cache()->get(5, 'scope'), 'set replaces');

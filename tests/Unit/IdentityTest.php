@@ -225,6 +225,23 @@ final class IdentityTest extends TestCase
         self::assertSame([], $this->repo->rows);
     }
 
+    public function testMappingsOfDeletedJoomlaUsersAreRemovedAndAudited(): void
+    {
+        $manager = new MappingManager($this->repo, fn () => $this->directory, $this->audit, 'username_email', fn () => $this->now);
+
+        foreach ([30, 31, 32] as $id) {
+            $this->repo->save(new UserMapping($id, '2', 'alice', 'a@example.org', UserMapping::STATUS_ACTIVE, UserMapping::SOURCE_AUTO, $this->now, $this->now));
+        }
+
+        $this->repo->existingUsers = [30, 32];
+
+        self::assertSame(1, $manager->removeOrphans(99));
+        self::assertSame([30, 32], array_keys($this->repo->rows));
+        self::assertSame([['user' => 31, 'action' => 'mapping.remove', 'result' => 'ok', 'detail' => 'Joomla user deleted', 'actor' => 99]], $this->audit->records);
+        self::assertSame(0, $manager->removeOrphans(99), 'nothing left, nothing audited');
+        self::assertCount(1, $this->audit->records);
+    }
+
     public function testManagerAssignSuspendConfirmRemove(): void
     {
         $manager = new MappingManager($this->repo, fn () => $this->directory, $this->audit, 'username_email', fn () => $this->now);

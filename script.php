@@ -91,9 +91,50 @@ return new class () implements ServiceProviderInterface {
                         } catch (\Throwable) {
                             // The cache expires by itself (Cache (minutes) in Integration Settings).
                         }
+
+                        $this->removeOrphanMappings();
                     }
 
                     return true;
+                }
+
+                /**
+                 * Mappings of Joomla users deleted since (they hold the user's e-mail address), as
+                 * MappingManager::removeOrphans() does, with the same audit entry.
+                 */
+                private function removeOrphanMappings(): void
+                {
+                    try {
+                        $db    = Factory::getContainer()->get(DatabaseInterface::class);
+                        $users = $db->createQuery()->select($db->quoteName('id'))->from($db->quoteName('#__users'));
+                        $query = $db->createQuery()
+                            ->select($db->quoteName('joomla_user_id'))
+                            ->from($db->quoteName('#__zabbix_usermap'))
+                            ->where($db->quoteName('joomla_user_id') . ' NOT IN (' . $users . ')');
+                        $ids   = array_map('intval', $db->setQuery($query)->loadColumn());
+
+                        if ($ids === []) {
+                            return;
+                        }
+
+                        $db->setQuery(
+                            $db->createQuery()->delete($db->quoteName('#__zabbix_usermap'))->whereIn($db->quoteName('joomla_user_id'), $ids)
+                        )->execute();
+
+                        foreach ($ids as $id) {
+                            $row = (object) [
+                                'user_id'  => $id,
+                                'actor_id' => 0,
+                                'action'   => 'mapping.remove',
+                                'result'   => 'ok',
+                                'detail'   => 'Joomla user deleted',
+                                'created'  => gmdate('Y-m-d H:i:s'),
+                            ];
+                            $db->insertObject('#__zabbix_audit', $row);
+                        }
+                    } catch (\Throwable) {
+                        // Removed later, when User Mappings is opened.
+                    }
                 }
             }
         );

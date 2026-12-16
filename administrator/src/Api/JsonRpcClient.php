@@ -11,6 +11,7 @@ namespace ZabbixPortal\Component\Zabbix\Administrator\Api;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Psr\Log\LoggerInterface;
+use ZabbixPortal\Component\Zabbix\Administrator\Cache\CacheInterface;
 
 /**
  * Zabbix 7.4 JSON-RPC 2.0 client.
@@ -20,11 +21,20 @@ use Psr\Log\LoggerInterface;
  * - apiinfo.version and user.checkAuthentication are sent without the header, as Zabbix requires.
  * - Error objects become ZabbixException with a kind (auth, permission, api, ...).
  * - Read-only: methods other than *.get and the two above are refused before anything is sent.
+ * - Answers of the live read methods in SHARED are kept for SHARED_TTL seconds in the component's
+ *   cache, keyed by the exact parameters: the widgets of a dashboard refreshed together ask once.
+ *   They are the token's answers (the same for every portal user); each user's limits are applied
+ *   afterwards, as for a call sent to Zabbix. With Cache (minutes) 0, nothing is kept.
  */
 final class JsonRpcClient
 {
     /** Methods that are sent without the Authorization header. */
     public const UNAUTHENTICATED = ['apiinfo.version', 'user.checkAuthentication'];
+
+    /** Methods whose answers are shared for SHARED_TTL seconds. */
+    public const SHARED = ['problem.get', 'trigger.get', 'host.get', 'hostgroup.get', 'item.get'];
+
+    public const SHARED_TTL = 15;
 
     private int $id = 0;
 
@@ -37,8 +47,15 @@ final class JsonRpcClient
         #[\SensitiveParameter] private readonly string $token,
         private readonly TransportInterface $transport,
         private readonly TransportOptions $options = new TransportOptions(),
-        private readonly ?LoggerInterface $logger = null
+        private readonly ?LoggerInterface $logger = null,
+        private readonly ?CacheInterface $shared = null
     ) {
+    }
+
+    /** The same client without the shared answers, for diagnostics that must reach Zabbix. */
+    public function withoutSharedCache(): self
+    {
+        return new self($this->url, $this->token, $this->transport, $this->options, $this->logger);
     }
 
     /**
@@ -52,6 +69,22 @@ final class JsonRpcClient
             throw new ZabbixException(ZabbixException::PERMISSION, 'Only read methods are used', 'Refused locally: ' . $method, $method);
         }
 
+        if ($this->shared !== null && \in_array($method, self::SHARED, true)) {
+            $key = 'live|' . $method . '|' . hash('sha256', json_encode($params, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
+
+            return $this->shared->remember(0, $key, fn (): array => ['r' => $this->send($method, $params)], self::SHARED_TTL)['r'] ?? null;
+        }
+
+        return $this->send($method, $params);
+    }
+
+    /**
+     * @param  array<string, mixed>|list<mixed>  $params
+     *
+     * @throws ZabbixException
+     */
+    private function send(string $method, #[\SensitiveParameter] array $params): mixed
+    {
         $authenticated = !\in_array($method, self::UNAUTHENTICATED, true);
 
         if ($this->url === '' || ($authenticated && $this->token === '')) {

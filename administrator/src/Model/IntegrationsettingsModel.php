@@ -13,6 +13,7 @@ namespace ZabbixPortal\Component\Zabbix\Administrator\Model;
 use Joomla\CMS\Factory;
 use Joomla\CMS\MVC\Model\FormModel;
 use ZabbixPortal\Component\Zabbix\Administrator\Controller\SettingsController;
+use ZabbixPortal\Component\Zabbix\Administrator\Security\KeyVaultException;
 use ZabbixPortal\Component\Zabbix\Administrator\Settings\Settings;
 use ZabbixPortal\Component\Zabbix\Administrator\Settings\SettingsValidator;
 use ZabbixPortal\Component\Zabbix\Administrator\Settings\ValidationFailed;
@@ -22,13 +23,16 @@ final class IntegrationsettingsModel extends FormModel
 {
     use ComponentAccess;
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  bool                  $loadData
+     */
     public function getForm($data = [], $loadData = true)
     {
-        $form = $this->loadForm('com_zabbix.settings', 'settings', ['control' => 'jform', 'load_data' => $loadData]);
-
-        return $form ?: false;
+        return $this->loadForm('com_zabbix.settings', 'settings', ['control' => 'jform', 'load_data' => $loadData]);
     }
 
+    /** @return array<string, mixed> */
     protected function loadFormData()
     {
         $state = Factory::getApplication()->getUserState(SettingsController::STATE_KEY, []);
@@ -49,6 +53,25 @@ final class IntegrationsettingsModel extends FormModel
     public function secretSource(): string
     {
         return $this->zabbix()->getSecretProvider()->getSource();
+    }
+
+    /**
+     * Whether the stored API token can be decrypted with the current secret (Settings::TOKEN_*, or
+     * '' without a token, or 'no_secret' without a usable encryption secret).
+     */
+    public function tokenState(): string
+    {
+        $settings = $this->settings();
+
+        if (!$settings->hasToken()) {
+            return '';
+        }
+
+        try {
+            return $settings->tokenState($this->zabbix()->getKeyVault());
+        } catch (KeyVaultException) {
+            return 'no_secret';
+        }
     }
 
     public function secretEnvTooShort(): bool

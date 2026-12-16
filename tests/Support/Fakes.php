@@ -78,6 +78,9 @@ final class MemoryUserMapRepository implements UserMapRepositoryInterface
     /** @var array<int, UserMapping> */
     public array $rows = [];
 
+    /** @var list<int>|null Joomla users that exist (null = all of them) */
+    public ?array $existingUsers = null;
+
     public function find(int $joomlaUserId): ?UserMapping
     {
         return $this->rows[$joomlaUserId] ?? null;
@@ -99,6 +102,21 @@ final class MemoryUserMapRepository implements UserMapRepositoryInterface
     public function delete(int $joomlaUserId): void
     {
         unset($this->rows[$joomlaUserId]);
+    }
+
+    public function removeOrphans(): array
+    {
+        if ($this->existingUsers === null) {
+            return [];
+        }
+
+        $gone = array_values(array_diff(array_keys($this->rows), $this->existingUsers));
+
+        foreach ($gone as $id) {
+            unset($this->rows[$id]);
+        }
+
+        return $gone;
     }
 }
 
