@@ -3,7 +3,7 @@
 All notable changes to `com_zabbix` are documented in this file.
 Versions follow the component manifest (`zabbix.xml`) and use [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.6.1] - 2026-12-16
 
 ### Changed
 - Development only (nothing changes in the installed component): the code follows PSR-12, as

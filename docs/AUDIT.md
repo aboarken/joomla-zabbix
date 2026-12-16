@@ -371,7 +371,7 @@ filters should compare a limited user's problem list with Zabbix once.
 
 ---
 
-# Third audit: Joomla manual conformance (1.6.0)
+# Third audit: Joomla manual conformance (1.6.0 → 1.6.1)
 
 Date: 2026-12-16. Scope: the whole repository at 1.6.0, checked against the
 [Joomla Programmers Manual](https://manual.joomla.org/) (6.x "Current"). The question was not
