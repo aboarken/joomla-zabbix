@@ -45,8 +45,10 @@ final class UserMatcher
     {
         [$result, $user] = $this->match($username, $email, $users, $mode);
 
-        if ($result === self::MATCHED && $user !== null
-            && ($user->roleType === AccessScope::ROLE_SUPER_ADMIN || array_diff($mappings->linkedTo($user->userid), [$joomlaUserId]) !== [])) {
+        if (
+            $result === self::MATCHED && $user !== null
+            && ($user->roleType === AccessScope::ROLE_SUPER_ADMIN || array_diff($mappings->linkedTo($user->userid), [$joomlaUserId]) !== [])
+        ) {
             return [self::PROTECTED, $user];
         }
 

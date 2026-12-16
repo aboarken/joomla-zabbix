@@ -266,8 +266,10 @@ final class SettingsValidator
         }
 
         // The stored token is only sent where it was entered for: a new destination needs it again.
-        if (!\array_key_exists('api_token_enc', $values) && $current->hasToken()
-            && self::destinationChanges($current, new Settings($values)) !== []) {
+        if (
+            !\array_key_exists('api_token_enc', $values) && $current->hasToken()
+            && self::destinationChanges($current, new Settings($values)) !== []
+        ) {
             $errors[] = 'COM_ZABBIX_SETTINGS_ERR_TOKEN_AGAIN';
         }
 

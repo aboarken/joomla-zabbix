@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<!--
+    Code style of com_zabbix: PSR-12, as the Joomla manual recommends for extensions
+    (https://manual.joomla.org/docs/get-started/codestyle/). Run: composer run phpcs (phpcbf fixes
+    most findings).
+-->
+<ruleset name="com_zabbix">
+    <description>PSR-12 for com_zabbix</description>
+
+    <file>administrator/services</file>
+    <file>administrator/src</file>
+    <file>administrator/tmpl</file>
+    <file>site/src</file>
+    <file>site/tmpl</file>
+    <file>tests</file>
+    <file>script.php</file>
+
+    <arg name="extensions" value="php"/>
+    <arg name="colors"/>
+    <arg value="sp"/>
+
+    <rule ref="PSR12">
+        <!-- Long lines are a warning in PSR-12, and many here are SQL, language keys or markup. -->
+        <exclude name="Generic.Files.LineLength"/>
+    </rule>
+
+    <!--
+        Layouts: PHP mixed with HTML, as in Joomla core's layouts. A short
+        <?php if (...) : ?>...<?php endif; ?> on one line is the usual layout style there.
+    -->
+    <rule ref="Squiz.ControlStructures.ControlSignature.NewlineAfterOpenBrace">
+        <exclude-pattern>*/tmpl/*</exclude-pattern>
+    </rule>
+    <rule ref="Squiz.WhiteSpace.ScopeClosingBrace.ContentBefore">
+        <exclude-pattern>*/tmpl/*</exclude-pattern>
+    </rule>
+    <rule ref="Generic.Formatting.DisallowMultipleStatements.SameLine">
+        <exclude-pattern>*/tmpl/*</exclude-pattern>
+    </rule>
+    <!-- The test doubles live together in one file. -->
+    <rule ref="PSR1.Classes.ClassDeclaration.MultipleClasses">
+        <exclude-pattern>tests/Support/Fakes.php</exclude-pattern>
+    </rule>
+    <rule ref="PSR1.Files.SideEffects">
+        <exclude-pattern>*/tmpl/*</exclude-pattern>
+        <exclude-pattern>tests/*</exclude-pattern>
+    </rule>
+</ruleset>

@@ -68,8 +68,10 @@ final class EndpointsController extends BaseController
             ];
             $who      = mb_substr(trim($this->input->post->getString('user', '')), 0, 150);
 
-            if ($settings->autoMatch() && $settings->autoApprove()
-                && (int) ComponentHelper::getParams('com_users')->get('allowUserRegistration', 0) === 1) {
+            if (
+                $settings->autoMatch() && $settings->autoApprove()
+                && (int) ComponentHelper::getParams('com_users')->get('allowUserRegistration', 0) === 1
+            ) {
                 $report['warnings'][] = 'OPEN_REGISTRATION';
             }
 

@@ -321,6 +321,7 @@ page load and widget refresh.
 ```bash
 composer install          # PHPUnit and test dependencies (not part of the package)
 vendor/bin/phpunit        # unit tests (fake Zabbix API) and database tests on SQLite
+composer run phpcs        # PSR-12 code style (phpcs.xml.dist); composer run phpcbf fixes most findings
 build/build-package.sh    # dist/com_zabbix-<version>.zip
 python3 build/verify-package.py dist/com_zabbix-<version>.zip <version>
 ```
@@ -330,7 +331,7 @@ with the component's own install and uninstall scripts, set `ZABBIX_TEST_MYSQL` 
 `ZABBIX_TEST_PGSQL`, e.g.
 `ZABBIX_TEST_PGSQL='host=127.0.0.1;port=5432;user=postgres;password=…;database=zbxtest' vendor/bin/phpunit --testsuite integration`.
 
-The GitHub workflow (`.github/workflows/release.yml`) lints, tests (also on MySQL and PostgreSQL),
+The GitHub workflow (`.github/workflows/release.yml`) lints, checks the code style, tests (also on MySQL and PostgreSQL),
 builds and verifies the package on every push and pull request. When a release `v<version>` is published, it attaches
 `com_zabbix.zip`, `updates.xml` and `changelog.xml` to it.
 

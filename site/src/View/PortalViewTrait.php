@@ -79,7 +79,8 @@ trait PortalViewTrait
             Text::script('COM_ZABBIX_SEVERITY_' . $s);
         }
 
-        foreach ([
+        foreach (
+            [
             'COM_ZABBIX_SEVERITY', 'COM_ZABBIX_JS_LOADING', 'COM_ZABBIX_JS_ERROR', 'COM_ZABBIX_JS_NO_DATA', 'COM_ZABBIX_JS_NOT_DRAWN',
             'COM_ZABBIX_JS_OPEN_IN_ZABBIX', 'COM_ZABBIX_JS_TIME', 'COM_ZABBIX_JS_HOST', 'COM_ZABBIX_JS_PROBLEM',
             'COM_ZABBIX_JS_DURATION', 'COM_ZABBIX_JS_ACK', 'COM_ZABBIX_JS_YES', 'COM_ZABBIX_JS_NO', 'COM_ZABBIX_JS_VALUE',
@@ -89,7 +90,8 @@ trait PortalViewTrait
             'COM_ZABBIX_JS_NONE', 'COM_ZABBIX_JS_AGENT', 'COM_ZABBIX_JS_SNMP', 'COM_ZABBIX_JS_IPMI', 'COM_ZABBIX_JS_JMX',
             'COM_ZABBIX_JS_AGENT_ACTIVE', 'COM_ZABBIX_JS_TAGS', 'COM_ZABBIX_JS_CLOSE', 'COM_ZABBIX_JS_SHOW_LIST', 'COM_ZABBIX_JS_SHOWING_FIRST', 'COM_ZABBIX_JS_SI_PARAMETER', 'COM_ZABBIX_JS_SI_VERSION',
             'COM_ZABBIX_JS_SI_HOSTS', 'COM_ZABBIX_JS_SI_TEMPLATES', 'COM_ZABBIX_JS_SI_ITEMS', 'COM_ZABBIX_JS_SI_TRIGGERS', 'COM_ZABBIX_JS_SI_USERS',
-        ] as $key) {
+            ] as $key
+        ) {
             Text::script($key);
         }
     }
