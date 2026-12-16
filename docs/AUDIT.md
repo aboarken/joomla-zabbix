@@ -368,3 +368,62 @@ filters should compare a limited user's problem list with Zabbix once.
 - **System information:** with a denied group it sends every visible host id.
 - **Dashboard API calls:** not grouped across widgets.
 - **Earlier open items:** S11, S13 and S14 from the first audit.
+
+---
+
+# Third audit: Joomla manual conformance (1.6.0 → 1.6.1)
+
+Date: 2026-12-16. Scope: the whole repository at 1.6.0, checked against the
+[Joomla Programmers Manual](https://manual.joomla.org/) (6.x "Current"). The question was not
+"is it secure" (see the audits above) but "does it follow what the manual asks of an extension".
+
+## Result
+
+The component already followed the manual in every area the manual covers, except **code
+style**: the manual recommends PSR-12, and the code had 52 PSR-12 errors (multi-line conditions
+and one-line layout blocks). That is fixed, and the check now runs in CI. No behaviour changed.
+
+## Checklist
+
+| Area (manual page) | What the manual asks | com_zabbix | Status |
+|---|---|---|---|
+| [Code style](https://manual.joomla.org/docs/get-started/codestyle/) | PSR-12, checked with phpcs, fixed with phpcbf | 52 errors before; now `phpcs.xml.dist` (PSR-12), `composer run phpcs`, CI step *Check code style* | **Fixed** |
+| [Install / update](https://manual.joomla.org/docs/building-extensions/install-update/) | `method="upgrade"`, `<namespace path="src">`, `<files>` | All present; SQL install, uninstall and update schemas for MySQL and PostgreSQL; `<media>` | OK |
+| [Update server](https://manual.joomla.org/docs/building-extensions/install-update/update-server/) | `<updateservers><server type="extension">`, name not a language string; update XML with `targetplatform`, `php_minimum`, `sha256`; `changelogurl` | All present (`build/make-update-xml.py`, `build/make-changelog-xml.py`) | OK |
+| Installer script | Service provider that registers an `InstallerScriptInterface` | `script.php` does; checks PHP, Joomla, OpenSSL, cURL | OK |
+| [Dependency injection](https://manual.joomla.org/docs/general-concepts/dependency-injection/) | `services/provider.php` returning a `ServiceProviderInterface` | `MVCFactory`, `ComponentDispatcherFactory`, `RouterFactory`; `MVCComponent` with `RouterServiceTrait` | OK |
+| [MVC](https://manual.joomla.org/docs/building-extensions/components/mvc/) / [routing](https://manual.joomla.org/docs/general-concepts/routing/) | `task=controller.method`, otherwise `display` and `view=` | Same; unknown views give 404; site router is `RouterView` with `MenuRules`, `StandardRules`, `NomenuRules` | OK |
+| [Web Asset Manager](https://manual.joomla.org/docs/general-concepts/web-asset-manager/) | `media/<ext>/joomla.asset.json` with `$schema`; `uri` without `js/`/`css/`; `useScript`/`useStyle`; no `addScript`/`addStyleSheet` (removed in 6) | All as asked; `Text::script()` and `addScriptOptions()` for script texts and options | OK |
+| [Input](https://manual.joomla.org/docs/general-concepts/input/), [input handling](https://manual.joomla.org/docs/security/input-handling/) | `$this->input` / `getInput()` with a filter; `jform` read as `array` and then filtered and validated by the model | Typed getters (`getUint`, `getCmd`, `getString`); `jform` validated by `IntegrationsettingsModel` → `SettingsValidator` (a whitelist), and mappings by integer ids | OK |
+| [CSRF](https://manual.joomla.org/docs/security/csrf-protection/) | `HTMLHelper::_('form.token')`, `$this->checkToken()`; tokens are no substitute for ACL | Every task: token **and** `core.admin`; portal data requests: `Session::checkToken('get')` (header `X-CSRF-Token`) **and** the page's permission | OK |
+| [Database](https://manual.joomla.org/docs/security/secure-db-queries/) | Prepared statements: `createQuery()`, `bind()`, `whereIn()`, `quoteName()` | Every query; no `getQuery(true)`, no values joined into SQL; ordering whitelisted | OK |
+| [ACL](https://manual.joomla.org/docs/general-concepts/acl/) | `access.xml`, a `rules` field in `config.xml` | `core.admin`, `core.options`, `core.manage` and two portal actions; Options → Permissions | OK |
+| Language | Component `.ini` and `.sys.ini` (menu, install, menu item types) | Both; `LanguageTest` checks that every key used exists | OK |
+
+## Kept as they are (deliberate, documented)
+
+- **Integration Settings are not com_config Options.** They are stored in `#__zabbix_settings`,
+  because com_config would store the API token without encrypting it and replaces all params on
+  save. Options holds only Permissions.
+- **Back-end pages need `core.admin`, not `core.manage`.** They are configuration and secrets.
+  A user with only Manage sees the menu entry and gets a 403 (first audit, section 2).
+- **Portal data is sent by the controller** (`DataController::send()`), not by a
+  `format=json` view. The manual does not require either; the JSON, headers and errors are
+  explicit and tested by hand.
+- **Line length** is not checked (a PSR-12 warning only; many long lines are SQL or markup).
+  One-line `<?php if … : ?> … <?php endif; ?>` blocks are allowed in `tmpl/`, as in Joomla core
+  layouts.
+
+## Tests performed
+
+- `vendor/bin/phpcs` (PSR-12, `phpcs.xml.dist`): no errors (52 before).
+- PHPUnit: 127 tests, 932 assertions, all passing after the change.
+- `php -l` on every PHP file; package built and verified (`verify-package.py`); `phpcs.xml.dist`
+  and the development tools are not in the package; `changelog.xml` generated.
+
+## Limits
+
+- Some areas have no rule in the manual yet, or only an outline: file headers, deprecations, the
+  installer script, forms and `RouterView`. They were checked against Joomla core's own code
+  instead.
+- Not tested on a live Joomla 6 site, as in the earlier audits.

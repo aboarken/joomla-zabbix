@@ -67,6 +67,10 @@ jobs:
       - name: Install test tools (development only; not part of the package)
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      # PSR-12, as the Joomla manual recommends (phpcs.xml.dist).
+      - name: Check code style
+        run: vendor/bin/phpcs
+
       - name: Run automated tests (fake Zabbix API; database classes on SQLite)
         run: vendor/bin/phpunit
 

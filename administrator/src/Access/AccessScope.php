@@ -69,8 +69,10 @@ final class AccessScope
                 }
 
                 foreach ($tags as $tag) {
-                    if ((string) ($tag['tag'] ?? '') === $filter['tag']
-                        && ($filter['value'] === '' || (string) ($tag['value'] ?? '') === $filter['value'])) {
+                    if (
+                        (string) ($tag['tag'] ?? '') === $filter['tag']
+                        && ($filter['value'] === '' || (string) ($tag['value'] ?? '') === $filter['value'])
+                    ) {
                         return true;
                     }
                 }
@@ -170,9 +172,11 @@ final class AccessScope
             return false;
         }
 
-        if ($this->all()
+        if (
+            $this->all()
             || (string) ($dashboard['private'] ?? '1') === '0'
-            || (string) ($dashboard['userid'] ?? '') === $this->userid) {
+            || (string) ($dashboard['userid'] ?? '') === $this->userid
+        ) {
             return true;
         }
 

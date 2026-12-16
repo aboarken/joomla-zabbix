@@ -3,6 +3,14 @@
 All notable changes to `com_zabbix` are documented in this file.
 Versions follow the component manifest (`zabbix.xml`) and use [Semantic Versioning](https://semver.org/).
 
+## [1.6.1] - 2026-12-16
+
+### Changed
+- Development only (nothing changes in the installed component): the code follows PSR-12, as
+  the [Joomla manual](https://manual.joomla.org/docs/get-started/codestyle/) recommends.
+  `phpcs.xml.dist` holds the rules, `composer run phpcs` checks them and the GitHub workflow
+  runs the check. Multi-line conditions were reformatted to match.
+
 ## [1.6.0] - 2026-12-07
 
 ### Added

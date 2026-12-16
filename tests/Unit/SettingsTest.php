@@ -72,13 +72,15 @@ final class SettingsTest extends TestCase
     {
         $stored = new Settings(['api_token_enc' => 'old', 'zabbix_url' => 'https://zabbix.example.org', 'verify_tls' => '1']);
 
-        foreach ([
+        foreach (
+            [
             'address'      => ['zabbix_url' => 'https://attacker.example.net'],
             'port'         => ['zabbix_port' => '8443'],
             'connect via'  => ['connect_via' => '203.0.113.7'],
             'tls off'      => ['verify_tls' => '0'],
             'ca bundle'    => ['ca_bundle' => '/etc/ca.pem'],
-        ] as $case => $change) {
+            ] as $case => $change
+        ) {
             try {
                 self::validator()->validate(self::form($change), $stored);
                 self::fail($case . ': the stored token would be sent to a new destination');
