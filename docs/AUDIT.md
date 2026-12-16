@@ -427,3 +427,48 @@ and one-line layout blocks). That is fixed, and the check now runs in CI. No beh
   installer script, forms and `RouterView`. They were checked against Joomla core's own code
   instead.
 - Not tested on a live Joomla 6 site, as in the earlier audits.
+
+---
+
+# Fourth audit: closing the open items (1.6.1 → 1.7.0)
+
+Date: 2026-12-16. Scope: every item the first three audits left open.
+
+## Items
+
+| Item | Was | Now | Status |
+|---|---|---|---|
+| **D9** Problem counts | Read from at most 2000 recent problems, silently | `ProblemService::wasCapped()`. *Problems by severity*, *Host navigator* and the Hosts page say *Counted from the 2000 newest problems* when the limit was reached. Test: `MonitoringTest::testCountsSayWhenTheProblemWindowIsFull` | **Fixed** (counts are still a lower bound, now marked) |
+| **S11** `http://` and TLS-off allowed | Open by design | Kept: some sites reach Zabbix on a private network or use a self-signed certificate with no CA file. The warnings stay. Decided with the owner. | **Accepted** |
+| **S13** No key id in the KeyVault format | A changed secret looked like any decryption failure; status said *Stored (encrypted)* | Format `v2:<key id>:…` (key id from its own HKDF label, 8 bytes). `KeyVaultException::KEY_CHANGED`; Integration Settings shows the cause in red and *Stored, but cannot be read*. `v1` values are still read. Tests: `SettingsTest` (key changed, damaged value, v1 compatibility) | **Fixed** |
+| **S14** `cache_key` case-insensitive on MySQL | `utf8mb4_unicode_ci` | `utf8mb4_bin` in the install file and in `updates/mysql/1.7.0.sql` (PostgreSQL already compares exactly). Test: `DatabaseTest` (two keys differing in case) | **Fixed** |
+| **S15** Mappings of deleted users | Stayed, with their e-mail address | `UserMapRepositoryInterface::removeOrphans()` and `MappingManager::removeOrphans()` (audited). They run when User Mappings is opened, on about 1 in 50 portal pages, and on every update (`script.php`). Done inside the component rather than with a `user` plugin, which would have made it a package (decided with the owner). Tests: `IdentityTest`, `DatabaseTest` | **Fixed** (removal happens soon after, not at the moment of deletion) |
+| System information sent every visible host id | One `hostids` list of all visible hosts per count | Counted by host group, minus the hidden hosts (only their ids are sent). A trigger that also uses a hidden host is no longer counted, as `CTrigger` decides. Test: `MonitoringTest::testSystemInformationSubtractsHiddenHostsInsteadOfSendingVisibleOnes` | **Fixed** |
+| Dashboard API calls not grouped | Each widget asked Zabbix on its own | `JsonRpcClient` shares the answers of `problem.get`, `trigger.get`, `host.get`, `hostgroup.get` and `item.get` for 15 s, keyed by method and exact parameters. Off with *Cache (minutes)* 0; Find Endpoints bypasses it. Tests: `JsonRpcClientTest`, `DatabaseTest` (expiry) | **Fixed** |
+| No PHPStan | Not available | Level 6 against Joomla 6.0.0 (`phpstan.neon.dist`), in CI with a SHA-256-checked download of the release. 74 findings: real type and docblock problems were fixed; Joomla's own `CMSApplicationInterface` / `Document` typing is ignored by name in the config | **Fixed** |
+| Controllers, views, templates without tests | Not covered | Now checked statically by PHPStan. Still no runtime test on a Joomla site | **Partly** |
+| Live Joomla / Zabbix test | None | None | **Open** |
+
+## What PHPStan found
+
+Nothing that changed behaviour, but these were wrong:
+- `getForm()` in both administrator models kept a `return false` branch that Joomla 6 never takes
+  (`loadForm()` throws).
+- The *Not linked* view called a `ZabbixComponent` method on the `ComponentInterface` that
+  `bootComponent()` is typed to return. It worked because Joomla returns this component's class;
+  it now goes through `ComponentAccess`, like the other views.
+- Docblocks claimed checked types for data the Zabbix API sends (tags, interfaces, user groups,
+  widget fields); they now say `array<mixed>`, and the code checks each value (one missing
+  `is_array()` on a tag was added).
+- `DbUserMapRepository::find()` is marked impure: it reads the table each time.
+
+## Tests performed
+
+- PHPUnit: 135 tests, 989 assertions, all passing; database tests also on PostgreSQL 16.15.
+- PHPStan level 6: no errors; also run as CI does (only Joomla's `libraries/` unpacked, checksum
+  verified).
+- phpcs (PSR-12): no errors. `php -l`, `node --check`. Package built and verified; the
+  development files are not in it.
+
+Not performed: MySQL (CI runs it), a browser check of the new notes and warnings, a live Joomla 6
+site or Zabbix server.

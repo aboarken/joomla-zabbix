@@ -227,13 +227,24 @@ The API token is encrypted with a key derived from:
 1. the environment variable `ZABBIX_PORTAL_SECRET` (at least 32 characters, recommended), or
 2. the `secret` in Joomla's `configuration.php`.
 
-If you change the secret, the stored token can no longer be decrypted. Enter the token again.
+If you change the secret, the stored token can no longer be decrypted: Integration Settings then
+says so in red (*The stored API token was encrypted with another encryption secret*) and the token
+status reads *Stored, but cannot be read*. Enter the token again and save. Tokens saved since 1.7.0
+carry the secret's key id, so this cause is named exactly; older ones get a general message until
+they are saved again.
 
 ## Upgrading
 
 Install the new package over the old one, or use **System → Update → Extensions**: settings,
 mappings and the API token are kept, and the database update files run by themselves. Then press
 **Clear Cache** in Integration Settings.
+
+From **1.7.0**:
+
+- **Mappings of deleted Joomla users** are removed: on the update, when User Mappings is opened,
+  and now and then on portal pages. Each removal is written to the audit log.
+- **On MySQL**, the cache key column is changed to a binary (case-sensitive) collation by the
+  update file. Nothing to do by hand.
 
 From **1.4.1**:
 
@@ -262,8 +273,11 @@ list, each user's rights, host group names and dashboard definitions. A change o
 dashboard sharing in Zabbix therefore reaches the portal within that time, or at once with
 **Clear Cache**. Saving the settings also empties the cache.
 
-Live data (problems, item values, hosts, charts) is never cached: it is read from Zabbix on every
-page load and widget refresh.
+Live data (problems, item values, hosts) is shared for **15 seconds** only: when the widgets of a
+dashboard, or several users, ask Zabbix the same question at the same time, Zabbix is asked once
+and every request gets that answer, limited to what each user may see. Charts (history) are always
+read live. With *Cache (minutes)* 0, nothing is kept between page loads. **Find Endpoints** always
+asks Zabbix directly.
 
 ## Security
 
@@ -300,7 +314,8 @@ page load and widget refresh.
 ## Limitations
 
 - Problem counts (Problems by severity, host problem counts) are read from at most 2000 recent
-  problems; on a very large Zabbix they can be lower than Zabbix's.
+  problems; on a very large Zabbix they can be lower than Zabbix's. The widget or page then says
+  so (*Counted from the 2000 newest problems*).
 - Widgets that take their hosts or items from another widget (Zabbix "widget references") show
   their own configured hosts or items, or all the user may see.
 - Map-type and some other widgets are not drawn (see above).
@@ -313,8 +328,8 @@ page load and widget refresh.
   API calls made for a logged-in, permitted user.
 - **Personal data**: the cache table holds Zabbix usernames, names and e-mail addresses (from
   user media), and the mapping table holds each mapped user's e-mail address. Mappings of deleted
-  Joomla users stay until removed under User Mappings. There is no Joomla privacy plugin for
-  export or removal requests.
+  Joomla users are removed automatically (see Upgrading, 1.7.0). There is no Joomla privacy plugin
+  for export requests.
 
 ## Development
 
@@ -322,6 +337,7 @@ page load and widget refresh.
 composer install          # PHPUnit and test dependencies (not part of the package)
 vendor/bin/phpunit        # unit tests (fake Zabbix API) and database tests on SQLite
 composer run phpcs        # PSR-12 code style (phpcs.xml.dist); composer run phpcbf fixes most findings
+JOOMLA_PATH=/path/to/joomla6 composer run phpstan   # static analysis against an unpacked Joomla 6
 build/build-package.sh    # dist/com_zabbix-<version>.zip
 python3 build/verify-package.py dist/com_zabbix-<version>.zip <version>
 ```
@@ -331,7 +347,8 @@ with the component's own install and uninstall scripts, set `ZABBIX_TEST_MYSQL` 
 `ZABBIX_TEST_PGSQL`, e.g.
 `ZABBIX_TEST_PGSQL='host=127.0.0.1;port=5432;user=postgres;password=…;database=zbxtest' vendor/bin/phpunit --testsuite integration`.
 
-The GitHub workflow (`.github/workflows/release.yml`) lints, checks the code style, tests (also on MySQL and PostgreSQL),
+The GitHub workflow (`.github/workflows/release.yml`) lints, checks the code style, runs PHPStan
+against Joomla 6.0.0, tests (also on MySQL and PostgreSQL),
 builds and verifies the package on every push and pull request. When a release `v<version>` is published, it attaches
 `com_zabbix.zip`, `updates.xml` and `changelog.xml` to it.
 

@@ -36,14 +36,25 @@ final class ProblemService
     /** @var \Closure(): int */
     private \Closure $clock;
 
+    private bool $capped = false;
+
     public function __construct(private readonly JsonRpcClient $client, ?\Closure $clock = null)
     {
         $this->clock = $clock ?? static fn (): int => time();
     }
 
     /**
+     * Whether the last problems() call read MAX problems: there may be older ones it did not read,
+     * so counts made from its answer can be too low.
+     */
+    public function wasCapped(): bool
+    {
+        return $this->capped;
+    }
+
+    /**
      * @param  list<string>  $groupIds    widget / filter host groups ([] = all the user may see)
-     * @param  list<string>  $hostIds     [] = any
+     * @param  array<string>  $hostIds    [] = any
      * @param  list<int>     $severities  [] = all
      * @param  int           $ack         0 = all, 1 = unacknowledged only, 2 = acknowledged only
      * @param  bool          $symptoms    also symptom problems (widget option Show symptoms)
@@ -62,7 +73,8 @@ final class ProblemService
         bool $symptoms = false,
         bool $tags = false
     ): array {
-        $groups = $scope->groupFilter($groupIds);
+        $groups       = $scope->groupFilter($groupIds);
+        $this->capped = false;
 
         if ($groups === []) {
             return [];
@@ -111,8 +123,9 @@ final class ProblemService
             $params['selectTags'] = ['tag', 'value'];
         }
 
-        $problems = $this->client->call('problem.get', $params);
-        $problems = \is_array($problems) ? $problems : [];
+        $problems     = $this->client->call('problem.get', $params);
+        $problems     = \is_array($problems) ? $problems : [];
+        $this->capped = $params['limit'] === self::MAX && \count($problems) >= self::MAX;
 
         if ($problems === []) {
             return [];
@@ -241,7 +254,8 @@ final class ProblemService
     /**
      * Problem counts per severity, in total and per host group.
      *
-     * @param  list<array<string, mixed>>  $problems  rows from problems()
+     * @param  list<array<string, mixed>>  $problems    rows from problems()
+     * @param  list<string>|null           $onlyGroups  count only these host groups (null = all)
      *
      * @return array{totals: array<int, int>, groups: list<array{groupid: string, name: string, counts: array<int, int>}>}
      */

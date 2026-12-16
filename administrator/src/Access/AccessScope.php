@@ -30,6 +30,7 @@ final class AccessScope
      * @param list<string> $readGroupIds    host groups with read or read-write permission (not denied)
      * @param list<string> $deniedGroupIds  host groups denied through any user group
      * @param list<string> $userGroupIds    the user's Zabbix user groups
+     * @param array<string, list<array{tag: string, value: string}>> $tagFilters  host group id => the problem tag filters on it
      */
     public function __construct(
         public readonly string $userid,
@@ -50,7 +51,7 @@ final class AccessScope
      * value unless the filter's value is empty). Without tag filters nothing is restricted.
      *
      * @param  list<string>                                  $hostGroupIds  groups of the problem's hosts
-     * @param  list<array{tag: string, value: string}>        $tags          the problem's tags
+     * @param  array<mixed>                                  $tags          the problem's tags, as the API sent them
      */
     public function allowsTags(array $hostGroupIds, array $tags): bool
     {
@@ -70,7 +71,8 @@ final class AccessScope
 
                 foreach ($tags as $tag) {
                     if (
-                        (string) ($tag['tag'] ?? '') === $filter['tag']
+                        \is_array($tag)
+                        && (string) ($tag['tag'] ?? '') === $filter['tag']
                         && ($filter['value'] === '' || (string) ($tag['value'] ?? '') === $filter['value'])
                     ) {
                         return true;
@@ -145,7 +147,7 @@ final class AccessScope
      * only host groups they can read. (A host can also be in groups the user has no rights on;
      * those names are not shown.)
      *
-     * @param  list<array{groupid: string, name: string}>  $groups
+     * @param  array<array{groupid: string, name: string}>  $groups
      * @return list<array{groupid: string, name: string}>
      */
     public function namedGroups(array $groups): array

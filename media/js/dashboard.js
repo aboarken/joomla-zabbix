@@ -493,6 +493,11 @@
             body.append(el('p', { class: 'zbx-error-text', role: 'alert', text: errorText(json.error) }));
           } else {
             (render[json.data.kind] || render.unsupported)(body, json.data);
+
+            // Counts made from the newest problems only (ProblemService::MAX): say so.
+            if (json.data.capped) {
+              body.append(el('p', { class: 'zbx-note', text: t('COM_ZABBIX_JS_PROBLEMS_CAPPED', 'Counted from the %s newest problems; older ones are not included.').replace('%s', String(json.data.capped)) }));
+            }
           }
         });
 

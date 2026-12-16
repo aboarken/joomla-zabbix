@@ -159,6 +159,23 @@ final class MappingManager
         $this->audit->record($joomlaUserId, 'mapping.remove', AuditLogInterface::RESULT_OK, '', $actorId);
     }
 
+    /**
+     * Delete the mappings (and the e-mail addresses they hold) of Joomla users that were deleted.
+     * Runs when User Mappings is opened, now and then on portal pages, and on every update.
+     *
+     * @return int  mappings deleted
+     */
+    public function removeOrphans(int $actorId = 0): int
+    {
+        $removed = $this->repository->removeOrphans();
+
+        foreach ($removed as $joomlaUserId) {
+            $this->audit->record($joomlaUserId, 'mapping.remove', AuditLogInterface::RESULT_OK, 'Joomla user deleted', $actorId);
+        }
+
+        return \count($removed);
+    }
+
     /** @throws MappingException */
     private function existing(int $joomlaUserId): UserMapping
     {

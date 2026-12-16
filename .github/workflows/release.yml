@@ -71,6 +71,19 @@ jobs:
       - name: Check code style
         run: vendor/bin/phpcs
 
+      # PHPStan (phpstan.neon.dist) against the oldest supported Joomla, which is not a Composer
+      # package: the release zip is downloaded and checked against its SHA-256 before use. Only its
+      # files are read; nothing from it is run.
+      - name: Static analysis (PHPStan, Joomla 6.0.0)
+        env:
+          JOOMLA_ZIP: https://github.com/joomla/joomla-cms/releases/download/6.0.0/Joomla_6.0.0-Stable-Full_Package.zip
+          JOOMLA_SHA256: cbf61cbb5e0eacd9db1aed0da93a532d6accbb7d54c36662f3f7432a3e4b573d
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/joomla.zip" "$JOOMLA_ZIP"
+          echo "$JOOMLA_SHA256  $RUNNER_TEMP/joomla.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/joomla.zip" 'libraries/*' -d "$RUNNER_TEMP/joomla"
+          JOOMLA_PATH="$RUNNER_TEMP/joomla" composer run phpstan -- --no-progress
+
       - name: Run automated tests (fake Zabbix API; database classes on SQLite)
         run: vendor/bin/phpunit
 

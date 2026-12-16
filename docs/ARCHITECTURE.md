@@ -11,7 +11,7 @@ Zabbix user may see. It never changes anything in Zabbix.
 | Extension | `administrator/services/provider.php`, `src/Extension/ZabbixComponent.php` | Joomla DI container: every service below is a shared service; controllers get them through the component. |
 | API | `src/Api/` | `JsonRpcClient` (JSON-RPC 2.0, `Authorization: Bearer`, read methods only, refuses anything else before sending), `CurlTransport` (TLS verified, no redirects, HTTP(S) only, size and time limits, `CURLOPT_CONNECT_TO` for *Connect via*), `ZabbixException` (error kinds, scrubbed details). |
 | Settings | `src/Settings/` | `Settings` (typed accessors, defaults), `SettingsValidator` (pure: every rule, token re-entry on a new destination, CA file check), `SettingsRepository` (`#__zabbix_settings`). |
-| Secrets | `src/Security/` | `KeyVault` (AES-256-GCM, HKDF-SHA256 key from `ZABBIX_PORTAL_SECRET` or Joomla's secret, random nonce, context as AAD), `SecretProvider`, `RateLimiter` (from the audit table). |
+| Secrets | `src/Security/` | `KeyVault` (AES-256-GCM, HKDF-SHA256 key from `ZABBIX_PORTAL_SECRET` or Joomla's secret, random nonce, context as AAD, key id of the secret in the stored value), `SecretProvider`, `RateLimiter` (from the audit table). |
 | Identity | `src/Identity/` | `IdentityResolver` (the logged-in user's mapping, automatic matching with retry), `UserMatcher` (pure: username / e-mail rules, `matchFor()` protections), `MappingManager` (administrator actions), `ZabbixUserDirectory` (`user.get`, cached), `DbUserMapRepository` (`#__zabbix_usermap`). |
 | Access | `src/Access/` | `AccessResolver` (user groups → readable and denied host groups, tag filters; Deny wins), `AccessScope` (the rules, serialisable for the cache), `AccessService` (`usergroup.get`, cached). |
 | Monitoring | `src/Monitoring/` | `HostService`, `ProblemService`, `HistoryService` (history / trends, downsampled), `AccessGuard` (checks host and item ids from requests), `Availability`, `ValueFormatter` (as Zabbix's `convertUnits()`), `SeverityColours` (`settings.get`). |
@@ -54,8 +54,14 @@ portal applies the user's Zabbix rights itself, as Zabbix does:
 
 `#__zabbix_cache` holds keyed JSON with an expiry, per Joomla user or shared (user 0). Only
 slowly changing data is cached, for *Cache (minutes)*: the Zabbix user directory, each user's
-scope, host group names, dashboard definitions and severity colours. Problems, values, hosts and
-history are always read live. *Clear Cache* empties it; saving settings does too.
+scope, host group names, dashboard definitions and severity colours. *Clear Cache* empties it;
+saving settings does too.
+
+Live reads (`problem.get`, `trigger.get`, `host.get`, `hostgroup.get`, `item.get`) are shared for
+`JsonRpcClient::SHARED_TTL` (15 s), keyed by method and exact parameters (user 0): they are the
+token's answers, and each user's scope is applied afterwards, as for a call sent to Zabbix. With
+*Cache (minutes)* 0 nothing is kept between requests. `EndpointProbe` uses
+`withoutSharedCache()`. History and trends are always read live.
 
 ## Zabbix API methods
 
@@ -82,4 +88,6 @@ and in-memory stand-ins replace the mapping table, cache and audit log (`tests/S
 on SQLite, or on MySQL / PostgreSQL with the component's own install and uninstall scripts
 (`ZABBIX_TEST_MYSQL`, `ZABBIX_TEST_PGSQL`; CI runs both).
 
-Controllers, views and templates are not covered by automated tests. Run `vendor/bin/phpunit`.
+Controllers, views and templates are not covered by automated tests; PHPStan (level 6, against
+Joomla 6.0.0's classes, `phpstan.neon.dist`) checks them statically in CI. Run
+`vendor/bin/phpunit`.

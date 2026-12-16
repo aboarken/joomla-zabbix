@@ -229,7 +229,55 @@ final class MonitoringTest extends TestCase
         $hosts = array_column($data['rows'], 'value', 'name')['hosts'];
 
         self::assertSame([2, 0], $hosts, 'web and hr; db is also in denied group 12 (Deny wins)');
-        self::assertSame(['1', '3'], $this->fake->lastParams('item.get')['hostids'], 'items counted on the visible hosts only');
+    }
+
+    public function testCountsSayWhenTheProblemWindowIsFull(): void
+    {
+        $widget = self::widget('problemsbysv');
+
+        self::assertSame(0, $this->widgets()->data($this->alice, $widget)['capped'], 'three problems: complete');
+
+        $this->fake->routes['problem.get'] = static fn (array $p): array => array_map(static fn (int $i): array => [
+            'eventid' => (string) (10000 - $i), 'objectid' => '100', 'clock' => (string) (self::NOW - $i), 'name' => 'Web CPU',
+            'severity' => '2', 'acknowledged' => '0', 'suppressed' => '0',
+        ], range(1, min(ProblemService::MAX, (int) $p['limit'])));
+
+        $data = $this->widgets()->data($this->alice, $widget);
+        self::assertSame(ProblemService::MAX, $data['capped']);
+        self::assertSame(ProblemService::MAX, $data['totals'][2]);
+
+        $hosts = $this->widgets()->data($this->alice, self::widget('hostnavigator'));
+        self::assertSame(ProblemService::MAX, $hosts['capped']);
+    }
+
+    public function testSystemInformationSubtractsHiddenHostsInsteadOfSendingVisibleOnes(): void
+    {
+        $this->fake->routes['apiinfo.version'] = '7.4.3';
+        // Items: one on web (1), two on db (2, hidden by Deny), one on hr (3).
+        $itemHosts = ['1', '2', '2', '3'];
+        $groupsOf  = ['1' => ['10'], '2' => ['10', '12'], '3' => ['11']];
+        $this->fake->routes['item.get'] = static function (array $p) use ($itemHosts, $groupsOf): int {
+            return \count(array_filter($itemHosts, static fn (string $h): bool => (!isset($p['hostids']) || \in_array($h, $p['hostids'], true))
+                && (!isset($p['groupids']) || array_intersect($groupsOf[$h], $p['groupids']) !== [])));
+        };
+        $this->fake->routes['trigger.get'] = static fn (array $p): int => isset($p['hostids']) ? 1 : 3;
+
+        $rows = array_column($this->widgets()->data($this->alice, self::widget('systeminfo'))['rows'], 'value', 'name');
+
+        self::assertSame([2, 2, 2], $rows['items'], 'the two items of the hidden host are not counted');
+        self::assertSame([2, 2, 2, 2], $rows['triggers']);
+
+        $subtractions = 0;
+
+        foreach ($this->fake->calls as $call) {
+            if (\in_array($call['method'], ['item.get', 'trigger.get'], true) && isset($call['params']['hostids'])) {
+                self::assertSame(['2'], $call['params']['hostids'], 'only the hidden host is sent');
+                self::assertArrayNotHasKey('groupids', $call['params']);
+                $subtractions++;
+            }
+        }
+
+        self::assertSame(7, $subtractions, 'three item counts and four trigger counts');
     }
 
     public function testUnixtimeValuesUseThePortalTimeZone(): void

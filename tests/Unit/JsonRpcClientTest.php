@@ -9,6 +9,7 @@ namespace ZabbixPortal\Component\Zabbix\Tests\Unit;
 use PHPUnit\Framework\TestCase;
 use ZabbixPortal\Component\Zabbix\Administrator\Api\JsonRpcClient;
 use ZabbixPortal\Component\Zabbix\Administrator\Api\ZabbixException;
+use ZabbixPortal\Component\Zabbix\Administrator\Cache\MemoryCache;
 use ZabbixPortal\Component\Zabbix\Tests\Support\FakeTransport;
 
 final class JsonRpcClientTest extends TestCase
@@ -39,6 +40,27 @@ final class JsonRpcClientTest extends TestCase
         self::assertSame('portal', $fake->client('x1x1x1x1x1x1x1x1x1x1x1x1x1x1x1x1')->tokenUser()['username']);
         self::assertSame(['token' => 'x1x1x1x1x1x1x1x1x1x1x1x1x1x1x1x1'], $fake->calls[0]['params']);
         self::assertArrayNotHasKey('Authorization', $fake->calls[0]['headers']);
+    }
+
+    public function testLiveReadsAreSharedAndDiagnosticsAreNot(): void
+    {
+        $fake   = new FakeTransport(['host.get' => [['hostid' => '1']], 'item.get' => '3', 'user.get' => [['userid' => '1']]]);
+        $client = new JsonRpcClient('https://zabbix.test/api_jsonrpc.php', 'a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6abcd', $fake, shared: new MemoryCache());
+
+        self::assertSame([['hostid' => '1']], $client->call('host.get', ['output' => ['hostid']]));
+        self::assertSame([['hostid' => '1']], $client->call('host.get', ['output' => ['hostid']]), 'the same call again: shared answer');
+        $client->call('host.get', ['output' => ['hostid', 'name']]);
+        self::assertSame(['host.get', 'host.get'], $fake->methods(), 'other parameters: asked');
+
+        self::assertSame('3', $client->call('item.get', ['countOutput' => true]));
+        self::assertSame('3', $client->call('item.get', ['countOutput' => true]), 'a count (not an array) is shared too');
+
+        $client->call('user.get', []);
+        $client->call('user.get', []);
+        self::assertSame(2, \count(array_keys($fake->methods(), 'user.get', true)), 'only the live methods are shared');
+
+        $client->withoutSharedCache()->call('host.get', ['output' => ['hostid']]);
+        self::assertSame(3, \count(array_keys($fake->methods(), 'host.get', true)), 'diagnostics always ask Zabbix');
     }
 
     public function testWriteMethodsAreRefusedBeforeAnythingIsSent(): void

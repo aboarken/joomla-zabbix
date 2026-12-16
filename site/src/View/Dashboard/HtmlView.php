@@ -41,7 +41,7 @@ final class HtmlView extends BaseHtmlView
     /** @var array<string, mixed>|null */
     public ?array $layout = null;
 
-    /** Settings for dashboard.js. */
+    /** @var array<string, mixed> settings for dashboard.js */
     public array $config = [];
 
     public string $zabbixLink = '';

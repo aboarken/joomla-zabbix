@@ -11,7 +11,6 @@ namespace ZabbixPortal\Component\Zabbix\Administrator\Model;
 // phpcs:enable PSR1.Files.SideEffects
 
 use Joomla\CMS\Factory;
-use Joomla\CMS\Form\Form;
 use Joomla\CMS\MVC\Model\FormModel;
 use ZabbixPortal\Component\Zabbix\Administrator\Access\AccessScope;
 use ZabbixPortal\Component\Zabbix\Administrator\Api\ZabbixException;
@@ -28,13 +27,13 @@ final class UsermapModel extends FormModel
     /** Set when the Zabbix user list could not be read. */
     public ?ZabbixException $error = null;
 
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  bool                  $loadData
+     */
     public function getForm($data = [], $loadData = true)
     {
         $form = $this->loadForm('com_zabbix.usermap', 'usermap', ['control' => 'jform', 'load_data' => $loadData]);
-
-        if (!$form instanceof Form) {
-            return false;
-        }
 
         if ($this->requestedUserId() > 0) {
             $form->setFieldAttribute('joomla_user_id', 'readonly', 'true');
@@ -110,8 +109,8 @@ final class UsermapModel extends FormModel
                 'missing'    => false,
                 'user'       => $user,
                 'scope'      => $scope,
-                'readable'   => $scope->all() ? [] : array_values(array_map(static fn (string $id): string => $names[$id] ?? ('#' . $id), $scope->readGroupIds)),
-                'denied'     => array_values(array_map(static fn (string $id): string => $names[$id] ?? ('#' . $id), $scope->deniedGroupIds)),
+                'readable'   => $scope->all() ? [] : array_map(static fn (string $id): string => $names[$id] ?? ('#' . $id), $scope->readGroupIds),
+                'denied'     => array_map(static fn (string $id): string => $names[$id] ?? ('#' . $id), $scope->deniedGroupIds),
                 'dashboards' => array_column($component->getDashboardService()->visibleTo($scope), 'name'),
             ];
         } catch (ZabbixException $e) {
@@ -121,6 +120,7 @@ final class UsermapModel extends FormModel
         }
     }
 
+    /** @return array<string, mixed> */
     protected function loadFormData()
     {
         $state = Factory::getApplication()->getUserState(self::STATE_KEY, []);

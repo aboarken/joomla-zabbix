@@ -10,6 +10,7 @@ namespace ZabbixPortal\Component\Zabbix\Administrator\View\Usermappings;
 \defined('_JEXEC') or die;
 // phpcs:enable PSR1.Files.SideEffects
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\MVC\View\HtmlView as BaseHtmlView;
@@ -17,9 +18,12 @@ use Joomla\CMS\Pagination\Pagination;
 use Joomla\CMS\Toolbar\ToolbarHelper;
 use Joomla\Registry\Registry;
 use ZabbixPortal\Component\Zabbix\Administrator\Model\UsermappingsModel;
+use ZabbixPortal\Component\Zabbix\Administrator\Support\ComponentAccess;
 
 final class HtmlView extends BaseHtmlView
 {
+    use ComponentAccess;
+
     /** @var list<object> */
     public array $items = [];
 
@@ -37,6 +41,13 @@ final class HtmlView extends BaseHtmlView
 
     public function display($tpl = null): void
     {
+        // Mappings of Joomla users deleted since: removed before the list is read.
+        $removed = $this->zabbix()->getMappingManager()->removeOrphans((int) Factory::getApplication()->getIdentity()?->id);
+
+        if ($removed > 0) {
+            Factory::getApplication()->enqueueMessage(Text::plural('COM_ZABBIX_MAPPINGS_N_ORPHANS_REMOVED', $removed), 'info');
+        }
+
         /** @var UsermappingsModel $model */
         $model = $this->getModel();
 

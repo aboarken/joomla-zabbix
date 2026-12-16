@@ -12,4 +12,6 @@ namespace ZabbixPortal\Component\Zabbix\Administrator\Security;
 
 final class KeyVaultException extends \RuntimeException
 {
+    /** The value was encrypted with another master secret (Joomla's secret or ZABBIX_PORTAL_SECRET changed). */
+    public const KEY_CHANGED = 1;
 }

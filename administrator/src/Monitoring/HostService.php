@@ -18,6 +18,8 @@ use ZabbixPortal\Component\Zabbix\Administrator\Api\JsonRpcClient;
  */
 final class HostService
 {
+    private bool $countsCapped = false;
+
     public function __construct(
         private readonly JsonRpcClient $client,
         private readonly ProblemService $problems
@@ -63,7 +65,8 @@ final class HostService
 
         $rows   = $this->client->call('host.get', $params);
         $hosts  = [];
-        $counts = $withProblems ? $this->problemCounts($scope, $groupIds) : [];
+        $this->countsCapped = false;
+        $counts             = $withProblems ? $this->problemCounts($scope, $groupIds) : [];
 
         foreach (\is_array($rows) ? $rows : [] as $row) {
             $hostGroups = array_values(array_map(
@@ -207,7 +210,18 @@ final class HostService
             }
         }
 
+        $this->countsCapped = $this->problems->wasCapped();
+
         return $counts;
+    }
+
+    /**
+     * Whether the problem counts of the last hosts() / problemCounts() call came from the
+     * ProblemService::MAX newest problems only (there are more).
+     */
+    public function countsCapped(): bool
+    {
+        return $this->countsCapped;
     }
 
     /**

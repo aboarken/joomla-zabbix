@@ -66,7 +66,11 @@ final class Formatter
         return $this->zone->getName();
     }
 
-    /** Formats for the browser (dashboard.js), as Intl options. */
+    /**
+     * Formats for the browser (dashboard.js), as Intl options.
+     *
+     * @return array{zone: string, hour12: bool, secs: bool, date: string}
+     */
     public function jsFormats(): array
     {
         return [

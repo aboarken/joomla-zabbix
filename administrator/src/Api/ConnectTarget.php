@@ -74,7 +74,7 @@ final class ConnectTarget
         }
 
         $host = $m[1];
-        $port = isset($m[2]) && $m[2] !== '' ? (int) $m[2] : $defaultPort;
+        $port = isset($m[2]) ? (int) $m[2] : $defaultPort;
         $bare = trim($host, '[]');
 
         $isIp   = filter_var($bare, FILTER_VALIDATE_IP) !== false;

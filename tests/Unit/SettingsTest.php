@@ -189,13 +189,53 @@ final class SettingsTest extends TestCase
         $vault  = new KeyVault(str_repeat('s', 32));
         $cipher = $vault->encrypt(self::TOKEN, KeyVault::CONTEXT_API_TOKEN);
 
-        self::assertStringStartsWith('v1:', $cipher);
+        self::assertStringStartsWith('v2:' . $vault->keyId() . ':', $cipher);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $vault->keyId());
         self::assertStringNotContainsString(self::TOKEN, $cipher);
         self::assertSame(self::TOKEN, $vault->decrypt($cipher, KeyVault::CONTEXT_API_TOKEN));
         self::assertSame(self::TOKEN, (new Settings(['api_token_enc' => $cipher]))->apiToken($vault));
+        self::assertTrue($vault->isOwnKey($cipher));
 
         $this->expectException(KeyVaultException::class);
-        (new KeyVault(str_repeat('t', 32)))->decrypt($cipher, KeyVault::CONTEXT_API_TOKEN);
+        (new KeyVault(str_repeat('s', 32)))->decrypt($cipher, 'another-context');
+    }
+
+    public function testKeyVaultTellsAChangedSecretApart(): void
+    {
+        $cipher = (new KeyVault(str_repeat('s', 32)))->encrypt(self::TOKEN, KeyVault::CONTEXT_API_TOKEN);
+        $other  = new KeyVault(str_repeat('t', 32));
+
+        self::assertFalse($other->isOwnKey($cipher));
+        self::assertSame(Settings::TOKEN_KEY_CHANGED, (new Settings(['api_token_enc' => $cipher]))->tokenState($other));
+        self::assertSame(Settings::TOKEN_OK, (new Settings(['api_token_enc' => $cipher]))->tokenState(new KeyVault(str_repeat('s', 32))));
+        self::assertSame('', (new Settings([]))->tokenState($other));
+
+        // A damaged value with this secret's key id is not "secret changed".
+        $damaged = substr($cipher, 0, -4) . 'AAAA';
+        self::assertSame(Settings::TOKEN_UNREADABLE, (new Settings(['api_token_enc' => $damaged]))->tokenState(new KeyVault(str_repeat('s', 32))));
+
+        try {
+            $other->decrypt($cipher, KeyVault::CONTEXT_API_TOKEN);
+            self::fail('decrypted with another secret');
+        } catch (KeyVaultException $e) {
+            self::assertSame(KeyVaultException::KEY_CHANGED, $e->getCode());
+        }
+    }
+
+    /** Tokens saved before 1.7.0 ("v1:", no key id) are still read. */
+    public function testKeyVaultReadsVersion1Values(): void
+    {
+        $secret = str_repeat('s', 32);
+        $key    = hash_hkdf('sha256', $secret, 32, 'com_zabbix/secret-encryption/v1');
+        $nonce  = random_bytes(12);
+        $tag    = '';
+        $ct     = openssl_encrypt(self::TOKEN, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag, KeyVault::CONTEXT_API_TOKEN, 16);
+        $v1     = 'v1:' . base64_encode($nonce . $tag . $ct);
+        $vault  = new KeyVault($secret);
+
+        self::assertSame(self::TOKEN, $vault->decrypt($v1, KeyVault::CONTEXT_API_TOKEN));
+        self::assertNull($vault->isOwnKey($v1));
+        self::assertSame(Settings::TOKEN_UNREADABLE, (new Settings(['api_token_enc' => $v1]))->tokenState(new KeyVault(str_repeat('t', 32))));
     }
 
     public function testUndecryptableTokenIsNotConfigured(): void

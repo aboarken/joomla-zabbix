@@ -3,6 +3,37 @@
 All notable changes to `com_zabbix` are documented in this file.
 Versions follow the component manifest (`zabbix.xml`) and use [Semantic Versioning](https://semver.org/).
 
+## [1.7.0] - 2026-12-16
+
+Fixes the items the earlier audits left open. See `docs/AUDIT.md` (fourth audit).
+
+### Security
+- **Mappings of deleted Joomla users are removed**, with the e-mail address they hold: when the
+  component is updated, when User Mappings is opened (with a message), and now and then on portal
+  pages. Each removal is written to the audit log (*mapping.remove*, "Joomla user deleted").
+- **A changed encryption secret is named**: the stored API token now carries a key id of the
+  secret it was encrypted with. Integration Settings says in red when the token was encrypted with
+  another secret (or cannot be read at all), and the token status reads *Stored, but cannot be
+  read*, instead of *Stored (encrypted)*. Tokens saved by older versions are still read.
+- **Cache keys are compared exactly on MySQL** (binary collation; PostgreSQL already did).
+
+### Changed
+- **Live Zabbix answers are shared for 15 seconds**: when the widgets of a dashboard, or several
+  users, ask Zabbix the same question at the same time, Zabbix is asked once. Each user still sees
+  only what they may see. Charts are always read live; *Cache (minutes)* 0 turns the sharing off;
+  Find Endpoints always asks Zabbix.
+- **System information** with a denied host group sends Zabbix only the few hidden hosts (to
+  subtract them) instead of every visible host. A trigger that also uses a hidden host is no longer
+  counted, as in Zabbix.
+- **Problem counts say when they are incomplete**: when the 2000 newest problems were read and
+  there are more, *Problems by severity*, *Host navigator* and the Hosts page say *Counted from the
+  2000 newest problems*.
+
+### Development
+- **PHPStan** (level 6) checks the code against Joomla 6.0.0 in CI: `composer run phpstan`. Its
+  findings were type and documentation fixes (dead `getForm()` failure branches, docblocks that
+  now say API data is unchecked); none changed behaviour.
+
 ## [1.6.1] - 2026-12-16
 
 ### Changed

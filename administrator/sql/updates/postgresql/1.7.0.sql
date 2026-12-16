@@ -1,0 +1,1 @@
+-- 1.7.0: no database changes (PostgreSQL already compares cache keys exactly).

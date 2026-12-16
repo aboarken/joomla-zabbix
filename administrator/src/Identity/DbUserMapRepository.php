@@ -22,6 +22,11 @@ final class DbUserMapRepository implements UserMapRepositoryInterface
     {
     }
 
+    /**
+     * Reads the table each time: another request may have written in between.
+     *
+     * @phpstan-impure
+     */
     public function find(int $joomlaUserId): ?UserMapping
     {
         $query = $this->db->createQuery()
@@ -87,6 +92,29 @@ final class DbUserMapRepository implements UserMapRepositoryInterface
             ->bind(':id', $joomlaUserId, ParameterType::INTEGER);
 
         $this->db->setQuery($query)->execute();
+    }
+
+    public function removeOrphans(): array
+    {
+        $users = $this->db->createQuery()
+            ->select($this->db->quoteName('id'))
+            ->from($this->db->quoteName('#__users'));
+        $query = $this->db->createQuery()
+            ->select($this->db->quoteName('joomla_user_id'))
+            ->from($this->db->quoteName(self::TABLE))
+            ->where($this->db->quoteName('joomla_user_id') . ' NOT IN (' . $users . ')');
+        $ids   = array_map('intval', $this->db->setQuery($query)->loadColumn());
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $delete = $this->db->createQuery()
+            ->delete($this->db->quoteName(self::TABLE))
+            ->whereIn($this->db->quoteName('joomla_user_id'), $ids);
+        $this->db->setQuery($delete)->execute();
+
+        return $ids;
     }
 
     private function hydrate(object $row): UserMapping

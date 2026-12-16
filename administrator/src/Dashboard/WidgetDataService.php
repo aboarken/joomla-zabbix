@@ -135,6 +135,8 @@ final class WidgetDataService
             'severities' => $shown !== [] ? $shown : ProblemService::SEVERITIES,
             // Clicking a severity lists its problems (newest first), as Zabbix's pop-up does.
             'lists'      => self::listsBySeverity($rows),
+            // Counted from the ProblemService::MAX newest problems: there are more.
+            'capped'     => $this->problems->wasCapped() ? ProblemService::MAX : 0,
         ];
     }
 
@@ -691,36 +693,42 @@ final class WidgetDataService
             return ['kind' => 'systeminfo', 'rows' => []];
         }
 
-        // With a denied host group, a host in a readable group can still be hidden (Deny wins):
-        // count from the hosts the user may see, not from the groups.
-        $hostIds = null;
-        $hosts   = null;
+        // With a denied host group, a host in a readable group can still be hidden (Deny wins).
+        // Everything is counted by host group, and what is on the hidden hosts is subtracted: only
+        // those few host ids are sent, not every visible one.
+        $hidden = [];
+        $hosts  = null;
 
         if ($groups !== null && $scope->deniedGroupIds !== []) {
             $list    = $this->client->call('host.get', ['output' => ['hostid', 'status'], 'groupids' => $groups, 'selectHostGroups' => ['groupid']]);
-            $visible = array_values(array_filter(\is_array($list) ? $list : [], static fn ($h): bool => \is_array($h)
-                && $scope->allowsHostGroups(array_map(static fn ($g): string => (string) ($g['groupid'] ?? ''), (array) ($h['hostgroups'] ?? [])))));
-            $hostIds = array_map(static fn (array $h): string => (string) $h['hostid'], $visible);
+            $list    = array_values(array_filter(\is_array($list) ? $list : [], 'is_array'));
+            $allowed = static fn (array $h): bool => $scope->allowsHostGroups(array_map(static fn ($g): string => (string) ($g['groupid'] ?? ''), (array) ($h['hostgroups'] ?? [])));
+            $visible = array_values(array_filter($list, $allowed));
+            $hidden  = array_values(array_map(
+                static fn (array $h): string => (string) $h['hostid'],
+                array_filter($list, static fn (array $h): bool => !$allowed($h))
+            ));
             $hosts   = [
                 \count(array_filter($visible, static fn (array $h): bool => (string) ($h['status'] ?? '0') === '0')),
                 \count(array_filter($visible, static fn (array $h): bool => (string) ($h['status'] ?? '0') === '1')),
             ];
         }
 
-        $count = function (string $method, array $params) use ($groups, $hostIds): int {
-            if ($hostIds === []) {
-                return 0;
-            }
-
+        $count = function (string $method, array $params) use ($groups, $hidden): int {
             $params += ['countOutput' => true];
 
-            if ($hostIds !== null) {
-                $params['hostids'] = $hostIds;
-            } elseif ($groups !== null) {
+            if ($groups !== null) {
                 $params['groupids'] = $groups;
             }
 
-            return (int) $this->client->call($method, $params);
+            $total = (int) $this->client->call($method, $params);
+
+            if ($hidden !== []) {
+                unset($params['groupids']);
+                $total -= (int) $this->client->call($method, ['hostids' => $hidden] + $params);
+            }
+
+            return max(0, $total);
         };
 
         $rows = [['name' => 'version', 'value' => $this->client->version()]];
@@ -775,7 +783,7 @@ final class WidgetDataService
             'maintenance'  => $h['maintenance'],
             'problems'     => $h['problems'],
             'worst'        => $h['worst'],
-        ], $hosts)];
+        ], $hosts), 'capped' => $this->hosts->countsCapped() ? ProblemService::MAX : 0];
     }
 
     /**
