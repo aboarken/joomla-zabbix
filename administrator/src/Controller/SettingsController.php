@@ -52,6 +52,12 @@ final class SettingsController extends BaseController
             $this->component()->getCache()->clear();
             $this->component()->getAuditLog()->record($this->actorId(), 'settings.save', AuditLogInterface::RESULT_OK, self::changes($before, $after), $this->actorId());
             $this->app->enqueueMessage(Text::_('COM_ZABBIX_SETTINGS_SAVED'), 'success');
+
+            // Another Zabbix address can be another Zabbix server, where the linked user ids are
+            // other people (IdentityResolver holds a link whose user name no longer matches).
+            if ($before->isConfigured() && \in_array('zabbix_url', SettingsValidator::destinationChanges($before, $after), true)) {
+                $this->app->enqueueMessage(Text::_('COM_ZABBIX_SETTINGS_ADDRESS_CHANGED'), 'warning');
+            }
         } catch (ValidationFailed $e) {
             // Keep the entered values for the form, but never the token.
             unset($data['api_token']);

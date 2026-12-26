@@ -258,7 +258,7 @@ $badge  = ['allowed' => 'bg-success', 'denied' => 'bg-danger', 'error' => 'bg-wa
                             </dd>
                             <dt class="col-sm-5"><?php echo Text::_('COM_ZABBIX_ENDPOINTS_USER_MAPPING'); ?></dt>
                             <dd class="col-sm-7"><?php echo Text::_('COM_ZABBIX_MAPSTATUS_' . strtoupper((string) $u['mapping'])); ?><?php echo $u['mapped'] !== '' ? ' (' . $e((string) $u['mapped']) . ')' : ''; ?>
-                                · <a href="<?php echo Route::_('index.php?option=com_zabbix&view=usermap&layout=edit&id=' . (int) $u['joomla']['id']); ?>"><?php echo Text::_('COM_ZABBIX_ENDPOINTS_USER_OPEN'); ?></a></dd>
+                                · <a href="<?php echo Route::_('index.php?option=com_zabbix&view=usermap&layout=edit&joomla_user_id=' . (int) $u['joomla']['id']); ?>"><?php echo Text::_('COM_ZABBIX_ENDPOINTS_USER_OPEN'); ?></a></dd>
                         </dl>
                     <?php endif; ?>
                 </div>

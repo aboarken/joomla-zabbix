@@ -239,6 +239,21 @@ Install the new package over the old one, or use **System → Update → Extensi
 mappings and the API token are kept, and the database update files run by themselves. Then press
 **Clear Cache** in Integration Settings.
 
+From **1.7.1**:
+
+- **A link whose Zabbix user id now has another user name** is *Suspended* on that user's next
+  visit, until you select it in User Mappings and click **Confirm**. This protects against
+  pointing the component at another Zabbix server (test to production, a rebuilt server), where
+  the same user id can be another person. It also happens when a Zabbix user is renamed: confirm
+  the link once.
+- **Widgets with host groups** now include the groups' subgroups, and the **Problems** widget
+  applies its *Problem* and *Problem tags* filters, as Zabbix does. A dashboard can show more
+  (subgroups) or fewer (filtered) problems than before; each user still sees only what they may.
+- **An older version is refused over a newer one**: Joomla reports it and keeps the installed
+  version. The check is in the package being installed, so it works for 1.7.1 and later packages;
+  installing 1.7.0 or older over a newer version is still not stopped (the stored API token then
+  cannot be read until you update again).
+
 From **1.7.0**:
 
 - **Mappings of deleted Joomla users** are removed: on the update, when User Mappings is opened,
@@ -300,6 +315,9 @@ asks Zabbix directly.
 - Portal pages are sent with `no-store` and `noindex`. They work with a strict Content Security
   Policy (no inline scripts that run, no inline styles).
 - Portal models check login and the page's permission themselves, as well as the controller.
+- A link between a Joomla user and a Zabbix user is to the Zabbix user id **and** user name: when
+  the id answers with another user name (another Zabbix server, a renamed user) the link is
+  suspended until an administrator confirms it.
 - Each user sees what their Zabbix user may see: host group permissions (Deny wins), a trigger
   only when every host it uses is readable, the user groups' **problem tag filters**, and dashboard
   sharing. Super admins and already-linked Zabbix users are never matched automatically.
@@ -321,6 +339,16 @@ asks Zabbix directly.
 - Map-type and some other widgets are not drawn (see above).
 - Value mappings are applied for *equals* rules only. Graph options such as stacking, axes,
   thresholds and overrides are not reproduced: graphs are simple line charts.
+- The **Problems** widget lists unresolved problems; Zabbix's *Show: Recent problems* (which
+  also lists problems resolved a moment ago) and *History* are not reproduced. Its *Problem*,
+  *Problem tags*, host group (with subgroups), host, severity, acknowledged and suppressed filters
+  are.
+- Whole numbers above 2^53 (about 9 × 10^15) are shown rounded to the nearest value a floating
+  point number can hold.
+- The host page lists the names of a host's templates to everyone who may read the host (Zabbix
+  shows them only with rights on the templates).
+- While a dashboard is open in a visible tab, its automatic refresh keeps the Joomla session
+  alive.
 - The portal is read-only: no acknowledging, closing or commenting on problems.
 - **Zabbix user role restrictions on the UI** (e.g. a role that hides *Monitoring → Hosts* or
   dashboards) are not applied. Use the two Joomla permissions to decide who may open which page.

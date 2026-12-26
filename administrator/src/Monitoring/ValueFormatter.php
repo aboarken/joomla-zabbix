@@ -95,6 +95,11 @@ final class ValueFormatter
     {
         $units = trim($units);
 
+        // Beyond what a date or a number of seconds can hold: the plain number.
+        if (\in_array($units, ['unixtime', 'uptime', 's'], true) && (!is_finite($value) || abs($value) > 253402300799)) {
+            return [self::float($value, 0, false), $units];
+        }
+
         if ($units === 'unixtime') {
             return [(new \DateTimeImmutable('@' . (int) $value))->setTimezone(self::$zone ?? new \DateTimeZone('UTC'))->format('Y-m-d H:i:s'), ''];
         }
@@ -132,6 +137,13 @@ final class ValueFormatter
 
         $places = $decimals ?? ($power === 0 ? 4 : 2);
 
+        // 999999.9 W is "1 MW", not "1000 KW": rounding can reach the next prefix.
+        if (round(abs($scaled), $places) >= $base && $power < \count(self::PREFIXES) - 1) {
+            $scaled /= $base;
+            $power++;
+            $places = $decimals ?? 2;
+        }
+
         if ($integer && $power === 0) {
             $places = 0;
         }
@@ -163,7 +175,8 @@ final class ValueFormatter
     public static function duration(float $seconds): string
     {
         $sign  = $seconds < 0 ? '-' : '';
-        $abs   = abs($seconds);
+        // To the millisecond first, so that 0.9996 is "1s" and not "1000ms".
+        $abs   = round(abs($seconds), 3);
         $whole = (int) floor($abs);
         $units = ['y' => 31536000, 'M' => 2592000, 'd' => 86400, 'h' => 3600, 'm' => 60, 's' => 1];
         $parts = [];
@@ -188,7 +201,7 @@ final class ValueFormatter
 
         // Milliseconds when the period is short (the largest unit is minutes or smaller).
         if ($first === null || $first >= 4) {
-            $ms = (int) round(fmod($abs, 1) * 1000);
+            $ms = (int) round(($abs - floor($abs)) * 1000);
 
             if ($ms > 0) {
                 $parts[] = $ms . 'ms';

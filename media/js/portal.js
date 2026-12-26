@@ -79,7 +79,7 @@
     return {
       dateTime: (unix) => (unix > 0 ? format(unix, `${date} ${time}`, cfg.zone) : '—'),
       time: (unix) => format(unix, time, cfg.zone),
-      short: (unix, span) => (span > 172800 ? format(unix, date.replace(/[\/.\- ]?Y/, ''), cfg.zone) : format(unix, cfg.hour12 ? 'h:i A' : 'H:i', cfg.zone)),
+      short: (unix, span) => (span > 172800 ? format(unix, date.replace(/^Y[\/.\- ]|[\/.\- ]?Y/, ''), cfg.zone) : format(unix, cfg.hour12 ? 'h:i A' : 'H:i', cfg.zone)),
     };
   };
 
@@ -256,19 +256,20 @@
     });
   };
 
-  let themeQueued = false;
+  // A change of the page: look now, and once more half a second later (when a colour transition
+  // of the template has ended). Changes in between are covered by that second look, so a page
+  // that animates styles all the time costs two looks per half second, not one per frame.
+  let themeTimer = 0;
   const queueTheme = () => {
-    if (themeQueued) {
+    if (themeTimer) {
       return;
     }
 
-    themeQueued = true;
-    requestAnimationFrame(() => {
-      themeQueued = false;
+    requestAnimationFrame(applyTheme);
+    themeTimer = setTimeout(() => {
+      themeTimer = 0;
       applyTheme();
-    });
-    // Again once a colour transition of the template has ended.
-    setTimeout(applyTheme, 500);
+    }, 500);
   };
 
   applyTheme();

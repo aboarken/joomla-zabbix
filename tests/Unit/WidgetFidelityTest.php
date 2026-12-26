@@ -15,6 +15,7 @@ use ZabbixPortal\Component\Zabbix\Administrator\Monitoring\Availability;
 use ZabbixPortal\Component\Zabbix\Administrator\Monitoring\HistoryService;
 use ZabbixPortal\Component\Zabbix\Administrator\Monitoring\HostService;
 use ZabbixPortal\Component\Zabbix\Administrator\Monitoring\ProblemService;
+use ZabbixPortal\Component\Zabbix\Administrator\Monitoring\ValueFormatter;
 use ZabbixPortal\Component\Zabbix\Tests\Support\FakeTransport;
 
 /**
@@ -43,6 +44,7 @@ final class WidgetFidelityTest extends TestCase
         $items = [
             ['itemid' => '11', 'hostid' => '1', 'name' => 'CPU utilization', 'key_' => 'system.cpu.util', 'lastvalue' => '58.1912', 'prevvalue' => '50', 'lastclock' => '1799999990', 'units' => '%', 'value_type' => '0', 'hosts' => [['hostid' => '1', 'name' => 'bak3']]],
             ['itemid' => '21', 'hostid' => '2', 'name' => 'CPU utilization', 'key_' => 'system.cpu.util', 'lastvalue' => '34.5', 'prevvalue' => '34.5', 'lastclock' => '1799999990', 'units' => '%', 'value_type' => '0', 'hosts' => [['hostid' => '2', 'name' => 'bak5']]],
+            ['itemid' => '13', 'hostid' => '1', 'name' => 'Disk used', 'key_' => 'vfs.fs.size', 'lastvalue' => '1020000000', 'prevvalue' => '1020000000', 'lastclock' => '1799999990', 'units' => 'B', 'value_type' => '3', 'hosts' => [['hostid' => '1', 'name' => 'bak3']]],
             ['itemid' => '12', 'hostid' => '1', 'name' => 'Uptime', 'key_' => 'system.uptime', 'lastvalue' => '5554951', 'prevvalue' => '5554900', 'lastclock' => '1799999990', 'units' => 'uptime', 'value_type' => '3', 'hosts' => [['hostid' => '1', 'name' => 'bak3']]],
         ];
 
@@ -225,6 +227,38 @@ final class WidgetFidelityTest extends TestCase
 
         $many = array_fill(0, 150, $rows[0]);
         self::assertCount(WidgetDataService::LIST_MAX, WidgetDataService::listsBySeverity($many)[4], 'Lists are capped');
+    }
+
+    public function testThresholdSuffixesAreReadAsZabbixDoes(): void
+    {
+        // 1 020 000 000 B is below "1G" for bytes (1 073 741 824), although above 10^9.
+        $disk = ['itemid.0' => '13', 'thresholds.0.color' => 'FF0000', 'thresholds.0.threshold' => '1G'];
+        self::assertNull($this->data('item', $disk)['bg']);
+        self::assertSame('#FF0000', $this->data('item', ['thresholds.0.threshold' => '900M'] + $disk)['bg']);
+
+        // Not bytes: powers of 1000. Time suffixes are seconds.
+        $uptime = ['itemid.0' => '12', 'thresholds.0.color' => 'FF0000'];
+        self::assertSame('#FF0000', $this->data('item', $uptime + ['thresholds.0.threshold' => '5M'])['bg'], '5 554 951 >= 5 000 000');
+        self::assertSame('#FF0000', $this->data('item', $uptime + ['thresholds.0.threshold' => '9w'])['bg'], '9 weeks = 5 443 200 s');
+        self::assertNull($this->data('item', $uptime + ['thresholds.0.threshold' => '10w'])['bg']);
+
+        // Gauge: Min and Max with a suffix.
+        $gauge = $this->data('gauge', ['itemid.0' => '13', 'min' => '0', 'max' => '2G']);
+        self::assertSame([0.0, 2147483648.0], [$gauge['min'], $gauge['max']]);
+    }
+
+    public function testNumbersNearAUnitBoundaryAndOutOfRange(): void
+    {
+        self::assertSame('1s', ValueFormatter::number(0.9996, 's'), 'not "1000ms"');
+        self::assertSame('1m', ValueFormatter::number(59.9999, 's'), 'not "59s 1000ms"');
+        self::assertSame('5s 120ms', ValueFormatter::number(5.12, 's'));
+        self::assertSame('1 MW', ValueFormatter::number(999999.9, 'W'), 'not "1000 KW"');
+        self::assertSame('1.5 KW', ValueFormatter::number(1500, 'W'));
+        self::assertSame('1 MB', ValueFormatter::number(1048575.999, 'B'));
+
+        // Values no date or duration can hold are shown as numbers, not as 1970 or 00:00:00.
+        self::assertSame('18446744073709551616 unixtime', ValueFormatter::number(1.8446744073709552e19, 'unixtime'));
+        self::assertSame('9300000000000000000 s', ValueFormatter::number(9.3e18, 's'));
     }
 
     public function testThresholdColour(): void

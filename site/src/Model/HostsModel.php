@@ -53,7 +53,7 @@ final class HostsModel extends PortalModel
 
         foreach ($all as $host) {
             $cards['available']   += $host['availability'] === Availability::AVAILABLE ? 1 : 0;
-            $cards['unavailable'] += \in_array($host['availability'], [Availability::UNAVAILABLE, Availability::MIXED], true) ? 1 : 0;
+            $cards['unavailable'] += $host['availability'] === Availability::UNAVAILABLE ? 1 : 0;
             $cards['maintenance'] += $host['maintenance'] ? 1 : 0;
             $cards['problems']    += $host['problemTotal'] > 0 ? 1 : 0;
         }
