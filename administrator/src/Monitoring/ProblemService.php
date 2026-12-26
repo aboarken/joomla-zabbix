@@ -59,6 +59,11 @@ final class ProblemService
      * @param  int           $ack         0 = all, 1 = unacknowledged only, 2 = acknowledged only
      * @param  bool          $symptoms    also symptom problems (widget option Show symptoms)
      * @param  bool          $tags        read the problems' tags
+     * @param  list<string>  $excludeGroupIds  problems of hosts in these groups are left out
+     * @param  list<array{tag: string, value: string, operator: int}>  $tagFilter  the widget's
+     *                                    Problem tags filter, as problem.get takes it
+     * @param  int           $evalType    0 = And/Or, 2 = Or (of $tagFilter)
+     * @param  string        $name        part of the problem name ('' = any)
      *
      * @return list<array<string, mixed>>  newest first
      */
@@ -71,7 +76,11 @@ final class ProblemService
         int $ack = 0,
         bool $showSuppressed = false,
         bool $symptoms = false,
-        bool $tags = false
+        bool $tags = false,
+        array $excludeGroupIds = [],
+        array $tagFilter = [],
+        int $evalType = 0,
+        string $name = ''
     ): array {
         $groups       = $scope->groupFilter($groupIds);
         $this->capped = false;
@@ -118,6 +127,15 @@ final class ProblemService
             $params['symptom'] = false;
         }
 
+        if ($tagFilter !== []) {
+            $params['tags']     = $tagFilter;
+            $params['evaltype'] = $evalType === 2 ? 2 : 0;
+        }
+
+        if ($name !== '') {
+            $params['search'] = ['name' => $name];
+        }
+
         // Tags are also needed to apply the user's tag-based permissions.
         if ($tags || ($scope->tagFilters !== [] && !$scope->all())) {
             $params['selectTags'] = ['tag', 'value'];
@@ -155,7 +173,7 @@ final class ProblemService
 
             $groupsOfTrigger = array_map(static fn ($g): string => (string) ($g['groupid'] ?? ''), (array) ($trigger['hostgroups'] ?? []));
 
-            if (!$scope->allowsHostGroups($groupsOfTrigger)) {
+            if (!$scope->allowsHostGroups($groupsOfTrigger) || array_intersect($groupsOfTrigger, $excludeGroupIds) !== []) {
                 continue;
             }
 

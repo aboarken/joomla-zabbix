@@ -3,6 +3,43 @@
 All notable changes to `com_zabbix` are documented in this file.
 Versions follow the component manifest (`zabbix.xml`) and use [Semantic Versioning](https://semver.org/).
 
+## [1.7.1] - 2026-12-26
+
+Fifth audit: the whole component was reviewed again and, for the first time, run on a real
+Joomla 6 site against a simulated Zabbix. See `docs/AUDIT.md` (fifth audit).
+
+### Security
+- **A link is held when its Zabbix user id answers with another user name.** Links were trusted
+  by user id alone, so pointing Integration Settings at another Zabbix server (test to
+  production, a rebuilt server) could show a Joomla user the data of whoever has that id there.
+  Such a link is now *Suspended* until an administrator confirms it in User Mappings, and saving
+  a changed Zabbix address says so. A Zabbix user that was renamed needs one Confirm as well.
+- **System information** no longer counts a trigger that also uses a host the user may not read
+  (only the number was affected; no names were shown).
+- **An older version is refused over a newer one** (its code could not read the stored API
+  token). The check is in the package being installed: it works for 1.7.1 and later packages.
+
+### Fixed
+- **Widget host groups include their subgroups**, as in Zabbix ("Linux" also means "Linux/Web"):
+  Problems, Problems by severity, Host availability, Top hosts and Host navigator. Problems on
+  hosts that are only in a subgroup were missing.
+- **The Problems widget applies its *Problem* (name) and *Problem tags* filters.** They were
+  ignored, so a dashboard narrowed by tag listed every problem the user may see.
+- ***Exclude host groups*** is applied by all groups of a problem's hosts (also groups the user
+  has no rights on), with subgroups.
+- **Thresholds and gauge Min/Max with a suffix** are read as Zabbix reads them: "1G" is
+  1 073 741 824 for items in B or Bps (it was 10^9), and time suffixes ("5m", "1h") are accepted
+  (such a threshold was dropped).
+- **Numbers at a unit boundary**: "1s" instead of "1000ms", "1 MW" instead of "1000 KW". Values
+  too large for a date or a duration are shown as numbers, not as 1970 or 00:00:00.
+- **Item value** widgets that are narrow no longer cut the value off: it is made smaller to fit.
+- **Hosts page**: the *Not available* card counted hosts with mixed availability, but its link
+  listed only unavailable ones. The card now counts what it lists.
+- **Charts** over more than two days with the date format `Y-m-d` labelled the axis "-12-26".
+- **Find Endpoints**: *Open in User Mappings* opened an empty form instead of the checked user.
+- **Dark mode detection** looked at the page on every animated frame of a template that animates
+  styles; now at most twice per half second.
+
 ## [1.7.0] - 2026-12-16
 
 Fixes the items the earlier audits left open. See `docs/AUDIT.md` (fourth audit).

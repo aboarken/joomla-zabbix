@@ -72,7 +72,37 @@ return new class () implements ServiceProviderInterface {
                         return false;
                     }
 
+                    // An older package over a newer one: its code cannot read what the newer
+                    // version stored (the encrypted token's format, for one), and the database
+                    // changes of the newer version stay.
+                    $installed = $type === 'update' ? $this->installedVersion() : '';
+                    $new       = (string) ($adapter->getManifest()->version ?? '');
+
+                    if ($installed !== '' && $new !== '' && version_compare($new, $installed, '<')) {
+                        $app->enqueueMessage(Text::sprintf('COM_ZABBIX_INSTALL_DOWNGRADE', $new, $installed), 'error');
+
+                        return false;
+                    }
+
                     return true;
+                }
+
+                /** The version in Joomla's extensions table, or '' when it cannot be read. */
+                private function installedVersion(): string
+                {
+                    try {
+                        $db    = Factory::getContainer()->get(DatabaseInterface::class);
+                        $query = $db->createQuery()
+                            ->select($db->quoteName('manifest_cache'))
+                            ->from($db->quoteName('#__extensions'))
+                            ->where($db->quoteName('type') . ' = ' . $db->quote('component'))
+                            ->where($db->quoteName('element') . ' = ' . $db->quote('com_zabbix'));
+                        $cache = json_decode((string) $db->setQuery($query)->loadResult(), true);
+
+                        return \is_array($cache) && \is_string($cache['version'] ?? null) ? $cache['version'] : '';
+                    } catch (\Throwable) {
+                        return '';
+                    }
                 }
 
                 public function postflight(string $type, InstallerAdapter $adapter): bool

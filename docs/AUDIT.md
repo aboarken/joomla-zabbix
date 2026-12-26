@@ -472,3 +472,112 @@ Nothing that changed behaviour, but these were wrong:
 
 Not performed: MySQL (CI runs it), a browser check of the new notes and warnings, a live Joomla 6
 site or Zabbix server.
+
+---
+
+# Fifth audit: full review and first live run (1.7.0 → 1.7.1)
+
+Date: 2026-12-26. Scope: the whole component at 1.7.0. Three independent reviews of the code
+(site side and browser code; administrator side, identity and stored data; permission model and
+widget logic), a review of the API client, cache and release pipeline, and, for the first time,
+the installed component on a real Joomla site.
+
+## Result
+
+No Critical or High issue. **One Medium security issue** (F1) and one count-only permission gap
+(F2) were fixed, with eleven correctness bugs. No path was found that shows a user a host, item,
+value, problem or dashboard they may not read.
+
+## Live test (what "tested on a real site" means here)
+
+- **Joomla 6.0.0** (the release package, checksum verified) on PHP 8.3 and **PostgreSQL 16**,
+  with the component installed from the built zip by Joomla's own installer.
+- **Zabbix was simulated**: a small JSON-RPC server that answers the 16 API methods the component
+  uses, as a Super admin token would (everything, unfiltered). It had 6 hosts in 4 host groups, 18
+  items, 7 triggers (one on two hosts) with problems, 3 users, 3 user groups (one with a Deny), 3
+  dashboards (public, private, shared with a user group) and 19 widgets, among them widgets that
+  name hosts, items and a graph the test users may not read. Names and values held HTML and
+  script text.
+- **Five identities** in Chromium: a user limited to some groups with one denied; a user with the
+  opposite rights; a user with no Zabbix match; a guest; the Joomla Super User (whose username
+  matches Zabbix's Super admin).
+- **Checked**: every page and every widget answer was searched for the names and ids the user may
+  not see; 14 direct requests to the data endpoints per identity (another dashboard's widget, a
+  private dashboard, a hidden item with its own and with a visible host id, no CSRF token, unknown
+  tasks, bad period); script text in names; the administrator pages (save, Test Connection, Find
+  Endpoints, User Mappings); update 1.7.0 → 1.7.1, uninstall (tables, menu, assets, files gone)
+  and a fresh install.
+- **Outcome**: nothing hidden was shown or returned; hidden-item widgets were empty; other
+  dashboards' widgets answered 404; requests without the token 403; guests 401 or the login page;
+  the unmatched user and the Super User (not matched automatically) saw the *not linked* page;
+  script text was shown as text; no page errors; the API token was in no page. F2 and the cut-off
+  Item value (F9) were found here.
+
+## Findings
+
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| F1 | **Medium** (security) | **Links were trusted by Zabbix user id alone.** After Integration Settings was pointed at another Zabbix server (test to production, a rebuilt server), a linked Joomla user was shown as whoever has that user id there. Links an administrator made, and links to anyone but a Super admin, passed without a check. | **Fixed.** `IdentityResolver` compares the user name stored with the link; when it differs the link is *Suspended* (audit: `identity.suspended`, `zabbix_username_changed`) until an administrator confirms it. Saving a changed address warns. Test: `IdentityTest::testALinkIsHeldWhenItsZabbixUserIdBelongsToAnotherUserName`; also run live. |
+| F2 | Low (permission, a number only) | **System information counted triggers that also use a host the user may not read** when that host is in no group the user reads. The fourth audit's fix covered only hosts hidden by a Deny. | **Fixed.** For users who do not see everything, triggers are read with their hosts and counted only when every host is readable (`triggerCounts()`). Test: `MonitoringTest`; live: 5 → 4 and 3 → 2. |
+| F3 | Medium (correctness) | **Widget host groups did not include subgroups** (Zabbix: `getSubGroups()` in Problems, Problems by severity, Host availability, Top hosts, Host navigator). Problems on hosts only in a subgroup were missing. | **Fixed** (`WidgetDataService::groups()`). Test: `MonitoringTest::testWidgetHostGroupsIncludeTheirSubgroups`. |
+| F4 | Medium/Low (correctness) | **The Problems widget ignored its *Problem* and *Problem tags* filters.** A dashboard narrowed by tag listed every problem the user may read. | **Fixed** (sent to `problem.get` as `search.name`, `tags`, `evaltype`). *Show: Recent problems / History* is still not reproduced: documented. |
+| F5 | Low | ***Exclude host groups*** was applied to the groups the user can name, so a host also in an excluded group without rights stayed; subgroups were not excluded. | **Fixed** (in `ProblemService`, by all groups of the trigger's hosts). |
+| F6 | Low | **Threshold and gauge Min/Max suffixes**: "1G" was 10^9 for bytes (Zabbix: 1024^3); time suffixes were dropped. | **Fixed.** Test: `WidgetFidelityTest::testThresholdSuffixesAreReadAsZabbixDoes`. |
+| F7 | Low | **Numbers at a unit boundary** ("1000ms", "59s 1000ms", "1000 KW") and values no date or duration can hold (shown as 1970 or 00:00:00). | **Fixed.** Test: `testNumbersNearAUnitBoundaryAndOutOfRange`. |
+| F8 | Low | Hosts page: the *Not available* card counted mixed hosts, its link listed only unavailable ones. | **Fixed.** |
+| F9 | Low | Item value widget: in a narrow widget the value was cut off. | **Fixed** (made smaller to fit, as Zabbix). Checked in the browser. |
+| F10 | Low | Chart axis with date format `Y-m-d` over more than two days: "-12-26". | **Fixed.** |
+| F11 | Low | Find Endpoints: *Open in User Mappings* used the wrong parameter and opened an empty form. | **Fixed.** |
+| F12 | Low | Dark mode detection ran on every animated frame of a template that animates styles. | **Fixed** (at most twice per half second). |
+| F13 | Low | An older package could be installed over a newer one; 1.6.x cannot read the token stored by 1.7.0. | **Fixed for 1.7.1 and later packages** (`preflight()`); the check runs in the package being installed, so 1.7.0 and older are not stopped. Run live. |
+
+## Reported, not changed
+
+| Item | Why |
+|---|---|
+| A token that is no longer a Super admin returns a partial user list: visitors not in it become *Not found* (fails closed; admin-made links need Confirm afterwards). | Integration Settings and Find Endpoints already warn about such a token. |
+| Two Joomla users matching the same Zabbix user in the same instant can both be linked (no unique index on the Zabbix user id; a window of milliseconds; not reproduced). | A unique index would refuse links administrators make on purpose (two Joomla accounts, one Zabbix user). |
+| *Rematch* replaces a link an administrator made when no automatic match is found. | An explicit administrator action. |
+| Whole numbers above 2^53 are rounded; template names are shown to everyone who may read the host; an open dashboard keeps the session alive. | Documented in README *Limitations*. |
+| Load: a graph reads every data set before it keeps 20 series; Top hosts makes one `item.get` per column; history is limited to 100 000 rows per value type. | Author-controlled, bounded by the transport limits; no change without measurements on a real Zabbix. |
+| Menu option *Users may switch dashboard = No* hides the list; it does not stop a user from opening another dashboard they may see by its address. | By design (permissions are Zabbix's); now known. |
+| Theme detection reads `rgb()` colours only; a page background given only as `oklch()` or as an image is not recognised. | Not reproduced; the *Dark mode* setting overrides detection. |
+| In narrow widgets the pie legend wraps tightly and wide tables scroll sideways. | Cosmetic. |
+| Pre-existing light-mode contrast (System information green, tag text, input borders) is below WCAG AA. | Light mode was to stay unchanged in 1.5.0; a separate change. |
+
+## Checked and found sound
+
+- **Access**: login, the two Joomla permissions, an active link, then the Zabbix user's rights on
+  every page and data request; every host, item, graph and dashboard id from a request or a
+  widget is checked before data is read; Deny wins; a trigger needs all its hosts; tag filters;
+  dashboard sharing; a widget is looked up only inside the dashboard the user was checked for.
+- **Administrator side**: `core.admin` and a CSRF token on every task; no mass assignment; batch
+  ids validated; the token re-entry rule could not be bypassed (port, Connect via, letter case,
+  default port, trailing dot, IDN, CA file through a symbolic link).
+- **Secrets**: AES-256-GCM with a random nonce and bound context; the key id reveals nothing; the
+  token is in no form, page, session report, log, audit detail or download.
+- **Injection**: bound parameters and quoted names everywhere; LIKE input escaped; ordering
+  whitelisted. Every Zabbix value escaped in templates; no `innerHTML`, `eval` or
+  `document.write`; links only to Joomla routes or an `http(s)` Zabbix address; colours validated
+  before they reach a style.
+- **Shared 15-second answers**: keyed by method and exact parameters; they are the token's
+  answers, and each user's limits are applied after reading them.
+- **Release pipeline**: actions pinned to commits; the build job cannot write; only the publish
+  job can, and it runs no repository code; the Joomla download for PHPStan is checksum-verified.
+
+## Tests performed (actually run)
+
+- PHPUnit: 140 tests, 1015 assertions, all passing; the database tests also on PostgreSQL 16.
+- PHPStan level 6 against Joomla 6.0.0: no errors. phpcs (PSR-12): no errors. `php -l` on every
+  PHP file, `node --check` on every script.
+- Package 1.7.1 built and verified; `changelog.xml` starts with 1.7.1.
+- The live test above, on 1.7.0 and again on 1.7.1, including the identity fix (the same user id
+  answering with another name: the user got the *suspended* page, the audit entry was written).
+
+## Not performed
+
+- **A real Zabbix server**: the API was simulated from the documentation and the release/7.4
+  source, so a difference between the two would not have been seen.
+- **MySQL/MariaDB** locally (CI runs the database tests on MySQL).
+- Joomla versions after 6.0.0, templates other than Cassiopeia, browsers other than Chromium.
+- Load with thousands of hosts or problems.

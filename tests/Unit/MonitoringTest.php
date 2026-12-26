@@ -127,6 +127,55 @@ final class MonitoringTest extends TestCase
         self::assertSame(60, $data['rows'][0]['duration']);
     }
 
+    public function testWidgetHostGroupsIncludeTheirSubgroups(): void
+    {
+        // The widget names "Sites" (20); the hosts are in its subgroups, as in Zabbix.
+        $this->fake->routes['hostgroup.get'] = [
+            ['groupid' => '20', 'name' => 'Sites'],
+            ['groupid' => '10', 'name' => 'Sites/Servers'],
+            ['groupid' => '12', 'name' => 'Sites/Secret'],
+            ['groupid' => '11', 'name' => 'Sites and more'],
+        ];
+
+        $data = $this->widgets()->data($this->alice, self::widget('problems', ['groupids.0' => '20']));
+
+        self::assertSame(['Web CPU'], array_column($data['rows'], 'name'), 'the subgroup the user may read; not "Sites and more", not the denied one');
+        self::assertSame(['10'], $this->fake->lastParams('problem.get')['groupids'], 'still only groups the user may read');
+
+        $data = $this->widgets()->data($this->alice, self::widget('hostavail', ['groupids.0' => '20']));
+        self::assertSame(['10'], $this->fake->lastParams('host.get')['groupids']);
+    }
+
+    public function testTheProblemsWidgetAppliesItsOwnTagNameAndExcludeFilters(): void
+    {
+        $this->fake->routes['hostgroup.get'] = [['groupid' => '10', 'name' => 'Servers'], ['groupid' => '11', 'name' => 'Office'], ['groupid' => '12', 'name' => 'Secret']];
+
+        $this->widgets()->data($this->alice, self::widget('problems', [
+            'tags.0.tag' => 'scope', 'tags.0.operator' => 1, 'tags.0.value' => 'availability', 'evaltype' => 2, 'problem' => ' down ',
+        ]));
+        $sent = $this->fake->lastParams('problem.get');
+
+        self::assertSame([['tag' => 'scope', 'value' => 'availability', 'operator' => 1]], $sent['tags']);
+        self::assertSame(2, $sent['evaltype']);
+        self::assertSame(['name' => 'down'], $sent['search']);
+
+        $this->widgets()->data($this->alice, self::widget('problems'));
+        self::assertArrayNotHasKey('tags', $this->fake->lastParams('problem.get'), 'no filter in the widget: none sent');
+        self::assertArrayNotHasKey('search', $this->fake->lastParams('problem.get'));
+
+        // Exclude host groups: by every group of the problem's hosts, also one the user has no
+        // name for. Bob reads 10 only; DB is in 10 and 12, and the widget excludes 12.
+        $bob  = new AccessScope('43', 'bob', 1, ['10'], [], ['8']);
+        $data = $this->widgets()->data($bob, self::widget('problems'));
+        self::assertSame(['DB slow', 'Web CPU'], array_column($data['rows'], 'name'));
+
+        $data = $this->widgets()->data($bob, self::widget('problems', ['exclude_groupids.0' => '12']));
+        self::assertSame(['Web CPU'], array_column($data['rows'], 'name'));
+
+        $data = $this->widgets()->data($bob, self::widget('problemsbysv', ['exclude_groupids.0' => '12']));
+        self::assertSame([0, 0, 1, 0, 0, 0], $data['totals']);
+    }
+
     public function testWidgetGroupsAreIntersectedWithTheUsersGroups(): void
     {
         $data = $this->widgets()->data($this->alice, self::widget('problems', ['groupids.0' => '12']));
@@ -260,24 +309,32 @@ final class MonitoringTest extends TestCase
             return \count(array_filter($itemHosts, static fn (string $h): bool => (!isset($p['hostids']) || \in_array($h, $p['hostids'], true))
                 && (!isset($p['groupids']) || array_intersect($groupsOf[$h], $p['groupids']) !== [])));
         };
-        $this->fake->routes['trigger.get'] = static fn (array $p): int => isset($p['hostids']) ? 1 : 3;
+        // Triggers: on web; on web and db (db is hidden by Deny); on web and host 9 (in a group
+        // without rights); on hr, disabled; on hr, in problem state.
+        $this->fake->routes['trigger.get'] = static fn (array $p): array => [
+            ['triggerid' => '1', 'status' => '0', 'value' => '0', 'hosts' => [['hostid' => '1']]],
+            ['triggerid' => '2', 'status' => '0', 'value' => '1', 'hosts' => [['hostid' => '1'], ['hostid' => '2']]],
+            ['triggerid' => '3', 'status' => '0', 'value' => '1', 'hosts' => [['hostid' => '1'], ['hostid' => '9']]],
+            ['triggerid' => '4', 'status' => '1', 'value' => '0', 'hosts' => [['hostid' => '3']]],
+            ['triggerid' => '5', 'status' => '0', 'value' => '1', 'hosts' => [['hostid' => '3']]],
+        ];
 
         $rows = array_column($this->widgets()->data($this->alice, self::widget('systeminfo'))['rows'], 'value', 'name');
 
         self::assertSame([2, 2, 2], $rows['items'], 'the two items of the hidden host are not counted');
-        self::assertSame([2, 2, 2, 2], $rows['triggers']);
+        self::assertSame([2, 1, 1, 1], $rows['triggers'], 'a trigger that also uses a host the user may not read is not counted');
 
         $subtractions = 0;
 
         foreach ($this->fake->calls as $call) {
-            if (\in_array($call['method'], ['item.get', 'trigger.get'], true) && isset($call['params']['hostids'])) {
+            if ($call['method'] === 'item.get' && isset($call['params']['hostids'])) {
                 self::assertSame(['2'], $call['params']['hostids'], 'only the hidden host is sent');
                 self::assertArrayNotHasKey('groupids', $call['params']);
                 $subtractions++;
             }
         }
 
-        self::assertSame(7, $subtractions, 'three item counts and four trigger counts');
+        self::assertSame(3, $subtractions, 'three item counts');
     }
 
     public function testUnixtimeValuesUseThePortalTimeZone(): void

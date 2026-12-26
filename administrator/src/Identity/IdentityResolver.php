@@ -101,6 +101,19 @@ final class IdentityResolver
                 return new Identity($joomlaUserId, $mapping);
             }
 
+            // The link is to a Zabbix user id, and ids mean nothing on another Zabbix server: after
+            // the address was changed (test to production, a rebuilt server) the same id can be
+            // someone else. The user name stored with the link must still be that user's; if not,
+            // the link is held until an administrator confirms it in User Mappings.
+            if ($user !== null && $mapping->zabbixUsername !== null && mb_strtolower($user->username) !== mb_strtolower($mapping->zabbixUsername)) {
+                $mapping = $mapping->with(['status' => UserMapping::STATUS_SUSPENDED, 'checkedAt' => ($this->clock)()]);
+                $this->repository->save($mapping);
+                $this->audit->record($joomlaUserId, 'identity.suspended', AuditLogInterface::RESULT_OK, 'zabbix_username_changed zabbix_user:' . $user->userid);
+                $this->logger->notice(\sprintf('Joomla user %d: the linked Zabbix user id now has another user name; link suspended until confirmed', $joomlaUserId));
+
+                return new Identity($joomlaUserId, $mapping);
+            }
+
             if ($user !== null) {
                 return new Identity($joomlaUserId, $mapping, $user);
             }

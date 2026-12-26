@@ -35,6 +35,9 @@ final class WidgetDataService
 
     private const MAX_PATTERN_ITEMS = 50;
 
+    /** @var array<string, string>|null  host group id => name, read once per page load */
+    private ?array $groupNames = null;
+
     public function __construct(
         private readonly JsonRpcClient $client,
         private readonly AccessGuard $guard,
@@ -84,19 +87,34 @@ final class WidgetDataService
             return ['kind' => 'problems', 'rows' => [], 'total' => 0];
         }
 
+        // The widget's own filters: Problem (part of the name) and Problem tags.
+        $tagFilter = [];
+
+        foreach ($fields->indexes('tags') as $i) {
+            if ($fields->get('tags.' . $i . '.tag') !== '') {
+                $tagFilter[] = [
+                    'tag'      => $fields->get('tags.' . $i . '.tag'),
+                    'value'    => $fields->get('tags.' . $i . '.value'),
+                    'operator' => max(0, min(5, $fields->int('tags.' . $i . '.operator'))),
+                ];
+            }
+        }
+
         $rows = $this->problems->problems(
             $scope,
-            $fields->list('groupids'),
+            $this->groups($fields),
             $hostIds,
             $fields->intList('severities'),
             $limit * 2,
             $fields->int('acknowledgement_status'),
             $fields->int('show_suppressed') === 1,
             $fields->int('show_symptoms') === 1,
-            $fields->int('show_tags') > 0
+            $fields->int('show_tags') > 0,
+            $this->groups($fields, 'exclude_groupids'),
+            $tagFilter,
+            $fields->int('evaltype'),
+            trim($fields->get('problem'))
         );
-
-        $rows = $this->excludeGroups($rows, $fields->list('exclude_groupids'));
 
         $showTags = max(0, min(3, $fields->int('show_tags')));
         $format   = $fields->int('tag_name_format');
@@ -116,12 +134,18 @@ final class WidgetDataService
     /** @return array<string, mixed> */
     private function bySeverity(AccessScope $scope, WidgetFields $fields): array
     {
-        $groupIds = $fields->list('groupids');
+        $groupIds = $this->groups($fields);
         $hostIds  = $this->hostFilter($scope, $fields);
         $rows     = $fields->has('hostids.0') && $hostIds === []
             ? []
-            : $this->problems->problems($scope, $groupIds, $hostIds, $fields->intList('severities'), ProblemService::MAX);
-        $rows     = $this->excludeGroups($rows, $fields->list('exclude_groupids'));
+            : $this->problems->problems(
+                $scope,
+                $groupIds,
+                $hostIds,
+                $fields->intList('severities'),
+                ProblemService::MAX,
+                excludeGroupIds: $this->groups($fields, 'exclude_groupids')
+            );
         $only     = $groupIds !== [] ? $groupIds : ($scope->all() ? null : $scope->readGroupIds);
         $counts   = ProblemService::countBySeverity($rows, $only);
         $shown    = $fields->intList('severities');
@@ -179,7 +203,7 @@ final class WidgetDataService
     private function availability(AccessScope $scope, WidgetFields $fields): array
     {
         $hosts = array_values(array_filter(
-            $this->hosts->hosts($scope, $fields->list('groupids'), withProblems: false),
+            $this->hosts->hosts($scope, $this->groups($fields), withProblems: false),
             static fn (array $h): bool => $h['enabled'] && ($fields->int('maintenance') === 1 || !$h['maintenance'])
         ));
 
@@ -268,7 +292,7 @@ final class WidgetDataService
             [$number, $unit] = [ValueFormatter::format($item, $last), ''];
         }
 
-        $colour = $numeric ? self::thresholdColour((float) $last, self::thresholds($fields, 'thresholds')) : null;
+        $colour = $numeric ? self::thresholdColour((float) $last, self::thresholds($fields, 'thresholds', false, self::binaryUnits($units))) : null;
 
         return [
             'kind'        => 'value',
@@ -312,13 +336,14 @@ final class WidgetDataService
 
         $value      = (float) $item['lastvalue'];
         $units      = $fields->int('units_show', 1) === 1 ? ($fields->has('units') ? $fields->get('units') : (string) $item['units']) : '';
-        $thresholds = self::thresholds($fields, 'thresholds');
+        $binary     = self::binaryUnits($units !== '' ? $units : (string) $item['units']);
+        $thresholds = self::thresholds($fields, 'thresholds', false, $binary);
         [$number, $unit] = ValueFormatter::numberParts($value, $units, max(0, min(10, $fields->int('decimal_places', 2))), (int) $item['value_type'] === 3);
         $scaleUnits = $fields->int('scale_show_units', 1) === 1 ? $units : '';
         $scaleDec   = max(0, min(10, $fields->int('scale_decimal_places', 0)));
         $label      = static fn (float $v): string => ValueFormatter::number($v, $scaleUnits, $scaleDec);
-        $min        = $fields->float('min', 0.0);
-        $max        = $fields->float('max', 100.0);
+        $min        = self::numeric($fields->get('min'), $binary) ?? 0.0;
+        $max        = self::numeric($fields->get('max'), $binary) ?? 100.0;
 
         return [
             'kind'        => 'gauge',
@@ -530,7 +555,7 @@ final class WidgetDataService
     private function topHosts(AccessScope $scope, WidgetFields $fields): array
     {
         $hosts = array_values(array_filter(
-            $this->hosts->hosts($scope, $fields->list('groupids'), withProblems: false),
+            $this->hosts->hosts($scope, $this->groups($fields), withProblems: false),
             static fn (array $h): bool => $h['enabled'] && ($fields->int('maintenance') === 1 || !$h['maintenance'])
         ));
 
@@ -575,6 +600,11 @@ final class WidgetDataService
                 // use the same one, the oldest (lowest itemid), not whichever Zabbix lists last.
                 $rows = \is_array($rows) ? $rows : [];
                 usort($rows, static fn ($a, $b): int => (int) ($b['itemid'] ?? 0) <=> (int) ($a['itemid'] ?? 0));
+
+                // Thresholds like "1G" are powers of 1024 when the column's items are in B or Bps.
+                if (self::binaryUnits((string) ($rows[0]['units'] ?? ''))) {
+                    $col['thresholds'] = self::thresholds($fields, 'columnsthresholds.' . $i, true, true);
+                }
 
                 foreach ($rows as $row) {
                     $numeric = ValueFormatter::isNumeric($row['value_type'] ?? 4) && is_numeric($row['lastvalue'] ?? null);
@@ -750,12 +780,12 @@ final class WidgetDataService
         ]];
 
         $triggers = ['templated' => false];
-        $rows[]   = ['name' => 'triggers', 'value' => [
+        $rows[]   = ['name' => 'triggers', 'value' => $groups === null ? [
             $count('trigger.get', $triggers + ['filter' => ['status' => 0]]),
             $count('trigger.get', $triggers + ['filter' => ['status' => 1]]),
             $count('trigger.get', $triggers + ['filter' => ['status' => 0, 'value' => 1]]),
             $count('trigger.get', $triggers + ['filter' => ['status' => 0, 'value' => 0]]),
-        ]];
+        ] : $this->triggerCounts($scope, $groups)];
 
         if ($scope->all()) {
             $rows[] = ['name' => 'users', 'value' => (int) $this->client->call('user.get', ['countOutput' => true])];
@@ -764,10 +794,52 @@ final class WidgetDataService
         return ['kind' => 'systeminfo', 'rows' => $rows];
     }
 
+    /**
+     * Triggers of a user who does not see everything: enabled, disabled, enabled in problem state,
+     * enabled in OK state. As Zabbix (CTrigger), a trigger counts only if the user may read every
+     * host it uses; a count by host group cannot tell, because the trigger's other host can be in
+     * a group the user has no rights on. So the triggers are read with their hosts and counted here.
+     *
+     * @param  list<string>  $groups
+     * @return array{0: int, 1: int, 2: int, 3: int}
+     */
+    private function triggerCounts(AccessScope $scope, array $groups): array
+    {
+        $rows = $this->client->call('trigger.get', [
+            'output'      => ['triggerid', 'status', 'value'],
+            'groupids'    => $groups,
+            'templated'   => false,
+            'selectHosts' => ['hostid'],
+        ]);
+        $rows    = array_values(array_filter(\is_array($rows) ? $rows : [], 'is_array'));
+        $hostsOf = static fn (array $t): array => array_map(static fn ($h): string => \is_array($h) ? (string) ($h['hostid'] ?? '') : '', (array) ($t['hosts'] ?? []));
+        $visible = array_flip($this->guard->visibleHostIds($scope, array_merge([], ...array_map($hostsOf, $rows))));
+        $counts  = [0, 0, 0, 0];
+
+        foreach ($rows as $row) {
+            $hosts = $hostsOf($row);
+
+            if ($hosts === [] || array_diff_key(array_flip($hosts), $visible) !== []) {
+                continue;
+            }
+
+            if ((string) ($row['status'] ?? '0') !== '0') {
+                $counts[1]++;
+
+                continue;
+            }
+
+            $counts[0]++;
+            $counts[(string) ($row['value'] ?? '0') === '1' ? 2 : 3]++;
+        }
+
+        return $counts;
+    }
+
     /** @return array<string, mixed> */
     private function hostList(AccessScope $scope, WidgetFields $fields): array
     {
-        $hosts = $this->hosts->hosts($scope, $fields->list('groupids'));
+        $hosts = $this->hosts->hosts($scope, $this->groups($fields));
 
         if ($fields->has('hostids.0')) {
             $only  = array_flip($this->hostFilter($scope, $fields));
@@ -792,7 +864,7 @@ final class WidgetDataService
      *
      * @return list<array{threshold: float, color: string}>
      */
-    private static function thresholds(WidgetFields $fields, string $prefix, bool $indexLast = false): array
+    private static function thresholds(WidgetFields $fields, string $prefix, bool $indexLast = false, bool $binary = false): array
     {
         $list = [];
 
@@ -806,7 +878,7 @@ final class WidgetDataService
             }
 
             $colour    = self::colour($fields->get($c));
-            $threshold = self::numeric($fields->get($t));
+            $threshold = self::numeric($fields->get($t), $binary);
 
             if ($colour !== null && $threshold !== null) {
                 $list[] = ['threshold' => $threshold, 'color' => $colour];
@@ -838,8 +910,12 @@ final class WidgetDataService
         return $colour;
     }
 
-    /** A threshold value: a number, optionally with a K/M/G/T suffix (as Zabbix allows). */
-    private static function numeric(string $value): ?float
+    /**
+     * A number a widget author typed, as Zabbix's CNumberParser reads it: "90", "1.5K", "2G",
+     * "5m", "1h". Size suffixes are powers of 1024 for items in B or Bps (1000 otherwise); time
+     * suffixes are seconds.
+     */
+    private static function numeric(string $value, bool $binary = false): ?float
     {
         $value = trim($value);
 
@@ -848,10 +924,20 @@ final class WidgetDataService
         }
 
         if (preg_match('/^(-?\d+(?:\.\d+)?)([KMGT])$/', $value, $m)) {
-            return (float) $m[1] * 1000 ** (strpos('KMGT', $m[2]) + 1);
+            return (float) $m[1] * ($binary ? 1024 : 1000) ** (strpos('KMGT', $m[2]) + 1);
+        }
+
+        if (preg_match('/^(-?\d+(?:\.\d+)?)([smhdw])$/', $value, $m)) {
+            return (float) $m[1] * ['s' => 1, 'm' => 60, 'h' => 3600, 'd' => 86400, 'w' => 604800][$m[2]];
         }
 
         return null;
+    }
+
+    /** Units whose size suffixes are powers of 1024 (Zabbix's isBinaryUnits()). */
+    private static function binaryUnits(string $units): bool
+    {
+        return \in_array($units, ['B', 'Bps'], true);
     }
 
     /**
@@ -1021,16 +1107,44 @@ final class WidgetDataService
     }
 
     /**
-     * @param  list<array<string, mixed>>  $rows
-     * @param  list<string>                $exclude
-     * @return list<array<string, mixed>>
+     * The host groups a widget names, with their subgroups ("Linux" also means "Linux/Web"), as
+     * Zabbix's getSubGroups(). Only ids are widened here: what the user may read is applied by
+     * the services, as for any group id.
+     *
+     * @return list<string>
      */
-    private function excludeGroups(array $rows, array $exclude): array
+    private function groups(WidgetFields $fields, string $name = 'groupids'): array
     {
-        if ($exclude === []) {
-            return $rows;
+        $ids = array_values(array_filter($fields->list($name), 'ctype_digit'));
+
+        if ($ids === []) {
+            return [];
         }
 
-        return array_values(array_filter($rows, static fn (array $p): bool => array_intersect(array_column($p['groups'], 'groupid'), $exclude) === []));
+        if ($this->groupNames === null) {
+            $this->groupNames = [];
+            $rows             = $this->client->call('hostgroup.get', ['output' => ['groupid', 'name']]);
+
+            foreach (\is_array($rows) ? $rows : [] as $row) {
+                if (\is_array($row) && isset($row['groupid'])) {
+                    $this->groupNames[(string) $row['groupid']] = (string) ($row['name'] ?? '');
+                }
+            }
+        }
+
+        $parents = array_map(fn (string $id): string => ($this->groupNames[$id] ?? '') . '/', $ids);
+        $parents = array_values(array_filter($parents, static fn (string $prefix): bool => $prefix !== '/'));
+
+        foreach ($this->groupNames as $id => $groupName) {
+            foreach ($parents as $prefix) {
+                if (str_starts_with($groupName, $prefix)) {
+                    $ids[] = (string) $id;
+
+                    break;
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
     }
 }

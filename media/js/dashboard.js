@@ -301,6 +301,18 @@
 
         body.classList.add('zbx-flush');
         body.append(box);
+
+        // The sizes are shares of the height; in a narrow widget the value would be cut off.
+        // As Zabbix, everything is made smaller together until the value fits the width.
+        const main = box.querySelector('.zbx-value__main');
+        const room = box.clientWidth - 24;
+
+        if (main && room > 0 && main.scrollWidth > room) {
+          const k = Math.max(0.25, room / main.scrollWidth);
+          box.querySelectorAll('[style*="font-size"]').forEach((node) => {
+            node.style.setProperty('font-size', `${Math.max(8, parseFloat(node.style.fontSize) * k)}px`);
+          });
+        }
       },
 
       gauge(body, d) {

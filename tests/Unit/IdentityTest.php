@@ -208,6 +208,35 @@ final class IdentityTest extends TestCase
         self::assertFalse($this->resolver()->resolve(10, 'alice', 'alice@example.org')->isMatched());
     }
 
+    public function testALinkIsHeldWhenItsZabbixUserIdBelongsToAnotherUserName(): void
+    {
+        // Linked on the first Zabbix server: Joomla 10 is "alice" (id 2), by an administrator.
+        $manager = new MappingManager($this->repo, fn () => $this->directory, $this->audit, 'username_email', fn () => $this->now);
+        $manager->assign(10, 'alice@example.org', '2', 99);
+        self::assertSame('alice', $this->resolver()->resolve(10, 'alice', 'alice@example.org')->zabbixUser?->username);
+
+        // The address now points at another Zabbix server, where id 2 is someone else.
+        $this->directory = new ArrayDirectory([
+            new DirectoryUser('2', 'mallory', emails: ['mallory@example.org']),
+            new DirectoryUser('7', 'alice', emails: ['alice@example.org']),
+        ]);
+
+        $identity = $this->resolver()->resolve(10, 'alice', 'alice@example.org');
+        self::assertNull($identity->zabbixUser, 'not shown as the other server\'s user 2');
+        self::assertSame(UserMapping::STATUS_SUSPENDED, $this->repo->find(10)?->status);
+        self::assertSame('2', $this->repo->find(10)?->zabbixUserId, 'kept for the administrator to see');
+        self::assertStringContainsString('zabbix_username_changed', end($this->audit->records)['detail']);
+
+        // Still held on the next visit; an administrator confirming it accepts the new name.
+        self::assertNull($this->resolver()->resolve(10, 'alice', 'alice@example.org')->zabbixUser);
+        $manager->confirm(10, 99);
+        self::assertSame('mallory', $this->resolver()->resolve(10, 'alice', 'alice@example.org')->zabbixUser?->username);
+
+        // A change of letter case only is the same user.
+        $this->directory = new ArrayDirectory([new DirectoryUser('2', 'Mallory')]);
+        self::assertSame('Mallory', $this->resolver()->resolve(10, 'alice', 'alice@example.org')->zabbixUser?->username);
+    }
+
     public function testAdministratorMappingIsNeverReplacedAutomatically(): void
     {
         $this->repo->save(new UserMapping(10, '9', 'gone', '', UserMapping::STATUS_ACTIVE, UserMapping::SOURCE_ADMIN, $this->now, $this->now->modify('-1 day')));
